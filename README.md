@@ -11,7 +11,7 @@
 
 当前版本 **1.7.25** · 适配 **DSH Desktop 0.2.2-rc.3**（0.2.2-rc.1 / 0.2.1-rc.1 / rc.2 / rc.3 / rc.5 同样通过） · [English](docs/README.en.md)
 
-1.7.25 起提供一条命令装到位的一键脚本（含 `app.asar` 加载源对齐与重签），并补上 ACP 客户端（T3 Code 等）接入。宿主补丁仍是 1.7.24 的 74 条。[发行说明](https://github.com/atompilot/dsh-purge/releases/tag/v1.7.25)。
+1.7.25 修桌面更新与诊断入口的归属判定、0.2.3 下面板认证的凭证解析，并补包归属与锁文件校验；同时提供一条命令装到位的一键脚本（含 `app.asar` 加载源对齐与重签）和 ACP 客户端（T3 Code 等）接入。宿主补丁仍是 1.7.24 的 74 条。[发行说明](https://github.com/atompilot/dsh-purge/releases/tag/v1.7.25)。
 
 **原项目与作者**：小杨 / YuJunZhiXue 是历史上游 dsh-purge 的作者署名。本仓库独立维护社区版，保留上游版权和 MIT 许可证。历史署名不代表对当前同名 GitHub 账号身份的核实。详见[署名记录](NOTICE.md)与[许可证](LICENSE)。
 

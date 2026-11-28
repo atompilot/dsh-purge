@@ -1,10 +1,14 @@
 # 1.7.25
 
-一条命令装到位：`scripts/quickstart.sh` 把「装插件 → `app.asar` 让位 → 打补丁 → ad-hoc 重签 → 逐条校验」串起来，并补上 ACP 客户端（T3 Code 等）接入文档。宿主补丁仍是 1.7.24 的 74 条，不再变化。
+两条线：**装得上了**（一键脚本把加载源对齐固定进流程，ACP 客户端接入有契约）和**修得住**（桌面更新与诊断入口的归属判定、0.2.3 下面板认证的凭证解析）。宿主补丁仍是 1.7.24 的 74 条，不再变化。
 
 - 新增 `scripts/quickstart.sh` / `scripts/purge-align.mjs`：`align|status|revert|apply|sign`，幂等、可 dry-run、可回滚；`--recover-legacy` 用同版本官方归档修复被污染的 `.dshpurge.bak`（≤1.7.23 升级用）。
 - 新增 `docs/maintenance-acp.md` 与排障 §17：ACP profile 只继承宿主补丁，提示词注入要按 profile 单独装。
 - 文档：README 增加「方式零：一键脚本」，安装指南增加参数与边界表，AGENTS.md 增加 §8.5。
+- 桌面更新与诊断入口（#344）：尊重 desktop CLI 归属，恢复经校验的工作区迁移，保留仅 owner 可读的诊断信息；更新失败会在回滚前先被演练。
+- 面板认证（#335）：DSH 0.2.3 下 owner 准入按调用方 fiber 解析 `connection.authentication`，不再因取不到凭证而 401。
+- 权限恢复在 Linux 与桌面 runner 上都会跑（470a5ae）；包归属校验（e7f7d1d）。
+- 依赖锁（#342）：`package-lock.json` 的版本字段与 `package.json` 对齐。
 
 # 1.7.24
 

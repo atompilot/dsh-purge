@@ -108,7 +108,7 @@ A full page in the left sidebar: one line of state at the top, "Apply" as the pr
 
 On the development branch, the Purge composer undo button, setting, and slash command are retired. Legacy HTTP calls, draft restoration and existing conversation history remain supported. Use the undo entry supplied by your host or a separate plugin when available.
 
-1.7.25 ships the one-command quickstart (load-source alignment plus re-signing) and documents ACP clients (T3 Code and friends); the host patch set is still the 74 from 1.7.24. See the [release notes](https://github.com/atompilot/dsh-purge/releases/tag/v1.7.25).
+1.7.25 fixes desktop update/diagnostic ownership, resolves panel credentials on DSH 0.2.3, and adds package-ownership and lockfile checks. It also ships the one-command quickstart (load-source alignment plus re-signing) and documents ACP clients (T3 Code and friends); the host patch set is still the 74 from 1.7.24. See the [release notes](https://github.com/atompilot/dsh-purge/releases/tag/v1.7.25).
 
 1.7.24 removed the 14 permission/sandbox/approval host patches (74 remain) and left those boundaries to the host configuration, adding per-layer injection switches and per-session exclusion.
 

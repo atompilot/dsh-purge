@@ -9,7 +9,7 @@
 
 | 项 | 值 |
 | --- | --- |
-| 插件版本 | `dsh-purge-community` 1.7.24 |
+| 插件版本 | `dsh-purge-community` 1.7.25 |
 | 声明范围 | `dsh.compatibility.dsh = ">=0.2.1-rc.1 <0.3.0"` |
 | profile | `desktop`、`web`、`acp`（`acp` 为 2026-11-25 实测：0.2.2-rc.3 + 插件 1.7.20 + T3 Code，宿主补丁同一棵树、注入层需单独装，见 [ACP 接入](maintenance-acp.md)） |
 | 逐发行状态字段 | `dsh.compatibility.dshReleases` |
