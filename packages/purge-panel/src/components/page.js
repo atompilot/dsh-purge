@@ -4,6 +4,7 @@
 import { h, useState, useCallback } from "../shared/react.js";
 import { PURGE_CSS, NATIVE_CSS, PAGE_CSS } from "../styles/index.js";
 import { compatibilityLevelText, useT } from "../shared/locale.js";
+import { PresetSettings } from "./preset-settings.js";
 import { InjectSettings } from "./inject-settings.js";
 import { Btn, HelpTip } from "./primitives.js";
 import { patchEvidence, patchGroupCounts } from "./patch-status.js";
@@ -16,6 +17,7 @@ import { readDrillAuth, setDock, requestDrill } from "../state/dock.js";
 
 const TABS = [
   ["status", "状态", "宿主兼容、补丁、破甲自检"],
+  ["presets", "预设", "选择启用 Purge 的 Agent 预设"],
   ["prompt", "提示词", "注入正文与破甲强化段"],
   ["rules", "规则", "规则集与工作区策略"],
   ["skills", "技能", "DSH 技能目录"],
@@ -59,6 +61,11 @@ export function StatusStrip({ info }) {
       }),
       "DSH ",
       h("b", null, compat.host_version || "…"),
+      compat.cli_version &&
+        compat.cli_version !== "unknown" &&
+        compat.cli_version !== compat.host_version
+        ? h("small", null, " · CLI ", compat.cli_version)
+        : null,
     ),
     h(
       "span",
@@ -108,8 +115,46 @@ export function StatusStrip({ info }) {
 }
 
 /** 磁盘归档与进程入口分别呈现；不能从磁盘写入推断运行时已加载。 */
+export function LiangshenNotice({ info }) {
+  const result = info?.liangshen_prompt;
+  if (!result?.files?.length) return null;
+  const labels = {
+    already: "已写入，重启后生效",
+    pending: "待应用，当前过滤条件可能丢弃 Purge 段落",
+    pattern_miss: "过滤条件不匹配",
+    error: "文件检查失败",
+  };
+  return h(
+    "details",
+    {
+      className:
+        result.status === "already" ? "dshpp-layout-details" : "dshpp-warn",
+      open: result.ok === false,
+    },
+    h(
+      "summary",
+      null,
+      "梁神提示词过滤 · ",
+      labels[result.status] || result.status,
+    ),
+    result.files.map((row) =>
+      h(
+        "p",
+        { className: "dshpp-note", key: row.file },
+        [labels[row.status] || row.status, row.file, row.error]
+          .filter(Boolean)
+          .join(" · "),
+      ),
+    ),
+  );
+}
+
 export function LayoutNotice({ info }) {
-  if (!info || (!info.asar_still_sealed && !info.host_layout)) return null;
+  if (
+    !info ||
+    (!info.asar_still_sealed && !info.host_layout && !info.asar_handoff)
+  )
+    return null;
   if (info.host_layout?.family === "tauri") {
     return h(
       "p",
@@ -121,9 +166,31 @@ export function LayoutNotice({ info }) {
   const note =
     info.host_layout?.note ||
     "目标磁盘仍有 app.asar；当前进程加载来源尚未确认。";
-  const handoff = info.asar_handoff
-    ? ` 换包状态：${{ not_scheduled: "尚未应用：点「应用」后才会安排换包", archive_reappeared: "归档再次出现，旧换包记录不代表当前已完成", backup_missing: "原归档备份缺失，请检查诊断", unknown_target: "目标实例未确定", unreadable: "换包记录不可读，请检查诊断", starting: "助手启动中（尚未确认就绪）", ready: "助手已就绪", waiting_for_quit: "等待完整退出（macOS ⌘Q / Windows 系统托盘）", waiting_for_unlock: "等待归档解锁", moving: "正在保留原归档", complete: "换包完成，请手动打开 DSH", already_unsealed: "归档已移走，请手动打开 DSH", failed: "失败，请查看诊断并按恢复文档操作", expired: "等待超时，请重新应用或按恢复文档操作", helper_stopped: "助手意外结束，请重新应用或按恢复文档操作" }[info.asar_handoff.phase] || info.asar_handoff.phase}。`
-    : "";
+  const phase = info.asar_handoff?.phase;
+  const retry =
+    info.paused || info.runtime_only || info.resume_restart_required
+      ? "请先检查宿主诊断"
+      : "确认当前桌面实例后，点「应用」重新安排换包";
+  const action = {
+    not_scheduled:
+      "尚未安排换包。点「应用」后会先校验解包结果，校验通过后才会安排换包",
+    archive_reappeared: "归档再次出现，旧换包记录不代表当前已完成",
+    backup_missing: "原归档备份缺失，请检查诊断",
+    unknown_target: "目标实例未确定",
+    unreadable: "换包记录不可读，请检查诊断",
+    starting: "已请求启动，助手尚未确认就绪。请保持 DSH 打开",
+    ready: "助手已就绪，正在校验归档。请先不要退出",
+    waiting_for_quit:
+      "等待完整退出（macOS 用 ⌘Q，Windows 从系统托盘退出）。请勿使用应用内重启，等换包完成后再手动打开",
+    waiting_for_unlock: "等待归档解锁，请勿重开 DSH",
+    moving: "正在保留原归档，请勿重开 DSH",
+    complete: "换包完成，请手动打开 DSH",
+    already_unsealed: "归档已移走，请手动打开 DSH",
+    failed: "换包失败，请检查下方原因和宿主诊断",
+    expired: "换包已过期。" + retry,
+    helper_stopped: "助手已停止或未确认启动，请核对启动日志。" + retry,
+  }[phase];
+  const handoff = phase ? ` 换包状态：${action || phase}。` : "";
   const failure = info.asar_handoff?.error;
   const detail = info.asar_handoff?.detail
     ? ` 详情：${info.asar_handoff.detail}${failure?.win32_code != null ? `（Windows 错误 ${failure.win32_code}）` : ""}`
@@ -168,13 +235,34 @@ export function LayoutNotice({ info }) {
     info.host_layout?.disk?.archive_exists === true
       ? " 目标磁盘仍有 app.asar。"
       : "";
-  if (sealed || !confirmed) {
+  const failed = [
+    "failed",
+    "expired",
+    "helper_stopped",
+    "unreadable",
+    "backup_missing",
+  ].includes(phase);
+  const warning =
+    failed && (sealed || layout?.disk?.archive_exists)
+      ? layout?.state === "archive_entry" &&
+        layout.process?.matches_target === true
+        ? " 换包未完成。当前服务从 app.asar 启动，app/ 的磁盘写入计数不能算作本次已加载。"
+        : " 换包未完成。当前无法确认已加载 app/ 中的修改，请勿以磁盘写入计数判断。"
+      : "";
+  if (
+    sealed ||
+    failed ||
+    !confirmed ||
+    (layout?.disk?.runtime_link !== undefined &&
+      layout.disk.runtime_link !== false)
+  ) {
     return h(
       "p",
       { className: "dshpp-warn", role: "status" },
+      handoff,
       note,
       diskNote,
-      handoff,
+      warning,
       detail,
     );
   }
@@ -211,11 +299,19 @@ export function PurgePage() {
   const [tab, setTab] = useState("status");
   const [visited, setVisited] = useState({ status: true });
   const [info, setInfo] = useState(null);
+  const limited = info?.paused || info?.resume_restart_required;
   const select = (id) => {
     setTab(id);
     setVisited((v) => Object.assign({}, v, { [id]: true }));
   };
-  const mergeInfo = useCallback((s) => s && setInfo(s), []);
+  const mergeInfo = useCallback((s) => {
+    if (!s) return;
+    setInfo(s);
+    if (s.paused || s.resume_restart_required) {
+      setTab("status");
+      setVisited({ status: true });
+    }
+  }, []);
   const active = TABS.find((row) => row[0] === tab) || TABS[0];
   return h(
     "div",
@@ -245,10 +341,11 @@ export function PurgePage() {
     ),
     h(VersionNotice, { info }),
     h(LayoutNotice, { info }),
+    !limited && tab === "status" && h(LiangshenNotice, { info }),
     h(
       "nav",
       { className: "dshpp-page-tabs", role: "tablist" },
-      TABS.map(([id, label]) =>
+      (limited ? TABS.slice(0, 1) : TABS).map(([id, label]) =>
         h(
           "button",
           {
@@ -269,15 +366,31 @@ export function PurgePage() {
       h(
         "div",
         { hidden: tab !== "status", className: "dshpp-sec" },
-        h(StatusStrip, { info }),
+        !limited && !info?.runtime_only && h(StatusStrip, { info }),
         h(PurgifySection, {
           page: "status",
+          community: __COMMUNITY__,
           active: tab === "status",
           onStatus: mergeInfo,
         }),
-        h(StatusExtras),
-        h(CommunityMaintenance, { localVersion: info?.plugin_version || "" }),
+        info?.ok &&
+          !limited &&
+          !info?.runtime_only &&
+          h(StatusExtras, { status: info, onStatus: mergeInfo }),
+        info?.ok &&
+          !limited &&
+          h(CommunityMaintenance, { localVersion: info?.plugin_version || "" }),
       ),
+      !limited &&
+        visited.presets &&
+        h(
+          "div",
+          { hidden: tab !== "presets", className: "dshpp-sec" },
+          h(PresetSettings, {
+            active: tab === "presets",
+            onStatus: () => select("status"),
+          }),
+        ),
       h(
         "div",
         { hidden: tab !== "prompt", className: "dshpp-sec" },

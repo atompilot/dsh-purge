@@ -131,7 +131,7 @@ export const zh = {
   "health.legacy.pending": "旧版权限改动待恢复",
   "health.legacy.unmatched": "旧版权限改动无法核实",
   "evidence.unknown": "无法核实",
-  "health.verdict.ok": "宿主补丁全部就位",
+  "health.verdict.ok": "磁盘写入已完成，加载状态见上方",
   "groups.unreadable": "读取失败，补丁明细暂不可用；请刷新重试。",
   "filter.all": "全部",
   "filter.pending": "待应用",
@@ -139,7 +139,6 @@ export const zh = {
   "filter.na": "本端不适用",
   "filter.hint": "点组标题展开明细；悬停状态看原因",
   "filter.empty": "这个过滤条件下没有补丁。",
-  "sw.permission": "权限补丁（已移除）",
   "inject.title": "注入与分层",
   "inject.desc":
     "控制 Purge 提示词注入进入哪些会话。以下设置都不改变默认行为：不填就按原来的方式工作。",
@@ -151,18 +150,17 @@ export const zh = {
   "inject.layer.main": "主注入（prompt-inject.md）",
   "inject.layer.boost": "尾部强化段",
   "inject.layer.protocol": "能力协议说明",
-  "inject.presets": "按预设排除",
-  "inject.presetsHint": "填预设 ID（不是显示名），逗号分隔。留空表示不排除。",
   "inject.sessions": "按会话排除",
   "inject.sessionsHint": "填会话 ID，逗号分隔。留空表示不排除。",
   "inject.sessionsPlaceholder": "会话 ID",
   "inject.saved": "已保存",
-  "inject.retry": "重试",
+  "inject.loading": "正在读取注入设置…",
+  "inject.readError": "读取注入设置失败：{error}",
+  "inject.invalid": "宿主未返回有效的注入开关状态。",
+  "inject.off":
+    "提示词注入已关闭。你仍可使用面板，重新开启时会沿用已保存的分层和排除设置。",
+  "inject.retry": "重新读取注入设置",
   "inject.noHost": "宿主未提供 configEditor，无法从界面写入。",
-  "sw.permission.desc":
-    "本构建已移除全部权限/沙箱/审批补丁。权限请直接用 DSH 原生设置（danger-full-access、approval policy）。",
-  "sw.permission.hint":
-    "这些补丁会以精确片段改写宿主源码，把沙箱 confine()、文件写围栏 checkedTarget()、提权阶梯与审批门全部拆掉。它们的效果可由 DSH 原生 danger-full-access + approval policy: never 完全达成，而宿主改写会随官方更新失效、无法按会话隔离、且无法轻量回滚。因此本分支不再提供。",
   "sw.context": "上下文管理",
   "sw.context.desc":
     "关掉重复调用提醒与工具结果修剪。默认关，开了 token 会涨。",
@@ -185,7 +183,7 @@ export const zh = {
   "steps.1.t": "点「应用」",
   "steps.1.d": "把开关对应的补丁写进宿主文件，写前自动备份。",
   "steps.2.t": "手动退出 DSH",
-  "steps.2.d": "由你自己退出并重新打开，本插件不会替你重启。",
+  "steps.2.d": "如需换包，请等上方提示完整退出，再手动退出。换包完成后再打开。",
   "steps.3.t": "回来核对",
   "steps.3.d": "本页数字应为全绿；又出现待应用说明宿主升级覆盖过，再点一次。",
   "steps.foot": "「本端不适用」不进分母，也不计入任何失败计数。",
@@ -196,7 +194,8 @@ export const zh = {
   "hint.skipped": "目标文件不在本安装里。",
   "hint.missing_file": "目标文件不在本安装里。",
   "hint.drifted": "锚点漂移：宿主改过这段代码，需要更新补丁。",
-  "hint.unmatched": "锚点没对上：宿主版本不匹配。",
+  "hint.unmatched": "无法核实目标文件，请查看明细。",
+  "hint.subagentPartial": "部分组件已生效。请点击「应用」补齐待处理的文件。",
   "hint.partial": "部分目标文件命中，另一个存在但没对上。",
   "hint.off": "已关闭。",
   "metric.unverifiedShort": "{n} 项未核实",
@@ -231,8 +230,33 @@ export const zh = {
   unknown: "未知",
   delete: "删除",
   "btn.apply": "应用",
+  "runtime.repair": "修复运行时",
+  "runtime.help":
+    "将核对本机安装包，必要时从 DeepSeek 下载同版本签名包。保留外部缓存，不会重启或应用补丁。",
+  "runtime.done": "修复完成，请重新点击「应用」。",
+  "runtime.backup": "旧目录备份",
+  "runtime.details": "查看详情",
+  "runtime.check": "重新检测",
+  "runtime.confirm": "确认修复",
+  "runtime.cancel": "取消",
+  "runtime.busy": "正在检查运行时…",
   "btn.apply.busy": "处理中…",
+  "action.busy": "上一次操作仍在处理，请稍后刷新状态，避免重复提交。",
+  "action.timeout":
+    "{action}请求超时，后台可能仍在处理。请稍后刷新状态，避免重复提交。\n{error}",
   "btn.revert": "还原",
+  "btn.pause": "完全停用",
+  "pause.retry": "重试停用",
+  "pause.confirm":
+    "将还原当前宿主的补丁，完整退出并重开 DSH 后停用本配置下的 Purge 功能。保留个人设置、提示词、规则、预设和技能。以后在 Purge 面板点「应用」即可重新启用。请先保存未提交的编辑。继续吗？",
+  "pause.requested":
+    "宿主文件已还原。请完整退出并重开 DSH，当前进程中的功能才会停用。个人配置已保留。",
+  "pause.stopped": "Purge 已完全停用。个人配置已保留，点「应用」即可重新启用。",
+  "pause.resume": "已按原配置应用。请完整退出并重开 DSH 以加载插件功能。",
+  "pause.incomplete":
+    "上次操作未完成，宿主可能只恢复了部分文件。请检查错误后重试停用，或点「应用」重新启用。",
+  "revert.done": "宿主文件已还原，插件仍启用。请完整退出并重开 DSH。",
+  "revert.failed": "还原未完成。失败项或错误详情为 {detail}",
   "btn.uninstall": "卸载",
   "btn.uninstall.busy": "卸载中…",
   "uninstall.title": "卸载 dsh-purge",
@@ -297,8 +321,11 @@ export const zh = {
   "rules.title": "规则集",
   "rules.none": "无",
   "rules.reset": "还原",
-  "rules.reset.confirm": "还原全局指令文件？规则库会保留。",
-  "rules.empty": "暂无规则",
+  "rules.activate.confirm":
+    "将这条规则写入全局指令 $DSH_HOME/{target}？只更新 Purge 管理的规则段，保留其他内容。切换规则时会移除旧规则段。",
+  "rules.reset.confirm":
+    "移除当前全局指令中的 Purge 规则段？其他内容和个人规则库会保留。",
+  "rules.empty": "暂未创建个人规则。可新建规则，再为工作区选择使用策略。",
   "rules.pick": "选择规则",
   "policy.title": "工作区策略",
   "policy.strict": "严格",
@@ -331,7 +358,7 @@ export const zh = {
     "导入到官方目录后，由 DSH 调用：聊天输入 /名称 立即加载；任务对上 description 或 whenToUse 时模型会调 skill 工具。正文写「激活」不会触发。",
   "skills.hint.desktop":
     "当前桌面宿主的官方 Skill 目录。聊天输入 /名称 立即加载；任务对上 description 时模型会调 skill 工具。",
-  "skills.empty": "暂无用户 Skill",
+  "skills.empty": "暂无个人技能。可从文件夹或压缩包导入。",
   "btn.importZip": "导入压缩包",
   "btn.importFolder": "导入文件夹",
   "skills.importing": "正在导入…",
@@ -465,8 +492,7 @@ export const zh = {
   "patch.78": "补丁文件缺失时从 .bak 恢复",
   "patch.80": "恢复官方极简工具表",
   "patch.82": "主进程兜底 DSH_PROFILE=desktop",
-  "patch.83": "host 信号杀时不报错不弹对话框",
-  "patch.84": "host code=0 正常退出不报错 (消除 stopped 对话框)",
+  "patch.83": "Host 退出时结束启动等待",
   "status.unlocated": "未定位",
   "status.na": "本端不需要",
   "metric.unlocated": "还没定位到本机 Harness",
@@ -639,7 +665,7 @@ export const en = {
   "health.legacy.pending": "Legacy permission restoration pending",
   "health.legacy.unmatched": "Legacy permission changes could not be verified",
   "evidence.unknown": "Cannot verify",
-  "health.verdict.ok": "All host patches in place",
+  "health.verdict.ok": "Written to disk. Check the loading status above.",
   "groups.unreadable":
     "Read failed; patch detail is unavailable. Refresh to retry.",
   "filter.all": "All",
@@ -648,7 +674,6 @@ export const en = {
   "filter.na": "Not for this host",
   "filter.hint": "Open a group for rows; hover a status for the reason",
   "filter.empty": "No patches match this filter.",
-  "sw.permission": "Permission patches (removed)",
   "inject.title": "Injection & layers",
   "inject.desc":
     "Control which sessions receive the Purge prompt injection. Nothing here changes default behaviour: leave it empty and it works exactly as before.",
@@ -661,21 +686,19 @@ export const en = {
   "inject.layer.main": "Main inject (prompt-inject.md)",
   "inject.layer.boost": "Boost tail",
   "inject.layer.protocol": "Capability protocol",
-  "inject.presets": "Exclude by preset",
-  "inject.presetsHint":
-    "Preset IDs (not display names), comma separated. Empty means no exclusion.",
   "inject.sessions": "Exclude by session",
   "inject.sessionsHint":
     "Session IDs, comma separated. Empty means no exclusion.",
   "inject.sessionsPlaceholder": "session id",
   "inject.saved": "Saved",
-  "inject.retry": "Retry",
+  "inject.loading": "Loading injection settings…",
+  "inject.readError": "Could not read injection settings: {error}",
+  "inject.invalid": "The host did not return a valid injection state.",
+  "inject.off":
+    "Prompt injection is off. The panel stays available and your saved layers and exclusions will be used when you turn injection back on.",
+  "inject.retry": "Reload injection settings",
   "inject.noHost":
     "The host does not provide configEditor, so this cannot be written from the UI.",
-  "sw.permission.desc":
-    "This build ships no permission / sandbox / approval patches. Use the native DSH settings instead (danger-full-access, approval policy).",
-  "sw.permission.hint":
-    "Those patches rewrote host source fragments to strip sandbox confine(), the filesystem write fence checkedTarget(), the escalation ladder and the approval gate. Every effect is reachable through native DSH danger-full-access + approval policy: never, while host rewriting breaks on official updates, cannot be scoped per session, and has no lightweight rollback. Hence they are no longer provided.",
   "sw.context": "Context management",
   "sw.context.desc":
     "Turn off the repeat-call reminder and tool-result pruning. Off by default; tokens grow when on.",
@@ -699,7 +722,8 @@ export const en = {
   "steps.1.d":
     "Writes the selected patches into host files, with a backup first.",
   "steps.2.t": "Quit DSH yourself",
-  "steps.2.d": "You close and reopen it; this plugin never restarts the app.",
+  "steps.2.d":
+    "For an archive swap, wait for the full quit prompt. Quit manually and reopen only after the swap finishes.",
   "steps.3.t": "Come back and check",
   "steps.3.d":
     "Everything should be green. Pending again means a host upgrade overwrote it; apply once more.",
@@ -713,7 +737,9 @@ export const en = {
   "hint.missing_file": "Target file is not part of this install.",
   "hint.drifted":
     "Drifted: the host changed this code; the patch needs an update.",
-  "hint.unmatched": "No match: host version mismatch.",
+  "hint.unmatched": "Could not verify the target. Check the file details.",
+  "hint.subagentPartial":
+    "Some components are already updated. Select Apply to finish the remaining files.",
   "hint.partial": "Some targets matched, another existed but did not match.",
   "hint.off": "Off.",
   "metric.unverifiedShort": "{n} unverified",
@@ -749,8 +775,38 @@ export const en = {
   unknown: "Unknown",
   delete: "Delete",
   "btn.apply": "Apply",
+  "runtime.repair": "Repair runtime",
+  "runtime.help":
+    "Check the local installer or download the matching signed release from DeepSeek. Keep external data and do not restart or apply patches.",
+  "runtime.done": "Runtime restored. Select Apply to continue.",
+  "runtime.backup": "Previous runtime backup",
+  "runtime.details": "Details",
+  "runtime.check": "Recheck",
+  "runtime.confirm": "Confirm repair",
+  "runtime.cancel": "Cancel",
+  "runtime.busy": "Checking the runtime…",
   "btn.apply.busy": "Working…",
+  "action.busy":
+    "An operation is still running. Refresh the status before trying again.",
+  "action.timeout":
+    "{action} timed out. Work may still be running. Refresh the status before trying again.\n{error}",
   "btn.revert": "Restore",
+  "btn.pause": "Fully disable",
+  "pause.retry": "Retry disabling",
+  "pause.confirm":
+    "Restore host patches and disable Purge for this profile after you quit and reopen DSH? Your saved settings, prompts, rules, presets and skills will be kept. Click Apply to enable it again. Save any pending edits first.",
+  "pause.requested":
+    "Host files restored. Quit and reopen DSH to stop the running features. Your settings are saved.",
+  "pause.stopped":
+    "Purge is disabled. Your settings are saved. Click Apply to enable it again.",
+  "pause.resume":
+    "Saved settings applied. Quit and reopen DSH to load the plugin.",
+  "pause.incomplete":
+    "The last operation did not finish. Some files may still be modified. Review errors and retry disabling or click Apply to enable Purge.",
+  "revert.done":
+    "Host files restored. The plugin remains enabled. Quit and reopen DSH.",
+  "revert.failed":
+    "Restore incomplete. Failed items or error details follow. {detail}",
   "btn.uninstall": "Uninstall",
   "btn.uninstall.busy": "Uninstalling…",
   "uninstall.title": "Uninstall dsh-purge",
@@ -820,8 +876,10 @@ export const en = {
   "rules.title": "Rule sets",
   "rules.none": "None",
   "rules.reset": "Restore",
+  "rules.activate.confirm":
+    "Write this rule to $DSH_HOME/{target} for all sessions? Only the Purge block changes. Switching rules removes the previous block.",
   "rules.reset.confirm":
-    "Restore global instruction files? The rule library is kept.",
+    "Remove the active Purge block from global instructions? Other content and your rule library are kept.",
   "rules.empty": "No rules",
   "rules.pick": "Select a rule",
   "policy.title": "Workspace policy",
@@ -998,8 +1056,7 @@ export const en = {
   "patch.78": "Restore missing overlay from .bak backup",
   "patch.80": "Restore official minimal tool plugins",
   "patch.82": "Fallback DSH_PROFILE=desktop in main process",
-  "patch.83": "Don't fail on signal kill (no crash dialog)",
-  "patch.84": "Don't fail on code=0 clean exit (no stopped dialog)",
+  "patch.83": "Settle desktop startup when the Host exits",
   "status.na": "Not for this host",
   "metric.sealed": "Official client found. Apply to unpack",
   "metric.sealed.count": "Sealed",

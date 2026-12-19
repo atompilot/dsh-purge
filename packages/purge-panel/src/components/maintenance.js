@@ -23,9 +23,11 @@ function useText() {
  * 状态页顶部的两块紧凑信息：破甲自检（默认收起）+ 破甲强化段开关。
  * 单独拆出来，是为了让「应用」按钮留在页面最上面，而自检不占一屏。
  */
-export function StatusExtras() {
+export function StatusExtras({ status = null, onStatus = () => {} }) {
   const [check, setCheck] = useState(null);
   const [boost, setBoost] = useState(null);
+  const [rescue, setRescue] = useState(null);
+  const [thinkingOff, setThinkingOff] = useState(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const load = () =>
@@ -34,7 +36,11 @@ export function StatusExtras() {
         .then(setCheck)
         .catch(() => setCheck(null)),
       apiJson("/dsh-purge/boost")
-        .then((r) => setBoost(!!r.enabled))
+        .then((r) => {
+          setBoost(!!r.enabled);
+          setRescue(r.refusalRetryEffort === "off");
+          setThinkingOff(r.thinkingEffort === "off");
+        })
         .catch(() => setBoost(null)),
     ]);
   useEffect(() => {
@@ -57,11 +63,28 @@ export function StatusExtras() {
     setBusy(true);
     try {
       setCheck(await apiJson("/dsh-purge/selfcheck"));
+      onStatus(await apiJson("/dsh-purge/status"));
     } catch (e) {
       setNotice(e.message);
     } finally {
       setBusy(false);
     }
+  }
+  async function switchSetting(field) {
+    try {
+      const r = await apiJson("/dsh-purge/boost", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ [field]: !(field === "rescue" ? rescue : thinkingOff) }),
+      });
+      if (field === "rescue") {
+        setRescue(r.refusalRetryEffort === "off");
+        setNotice(r.refusalRetryEffort === "off" ? "已开启：首次仍正常思考，仅拒答后的重试改用 Off 纯文本" : "已关闭 Off 救援，保留其它重试设置");
+      } else {
+        setThinkingOff(r.thinkingEffort === "off");
+        setNotice(r.thinkingEffort === "off" ? "已开启：之后的新会话默认 Off，已有对话不变" : "已恢复：之后的新会话默认 Max，已有对话不变");
+      }
+    } catch (e) { setNotice(e.message); }
   }
   const layers = check && Array.isArray(check.layers) ? check.layers : [];
   const failed = layers.filter(
@@ -76,6 +99,45 @@ export function StatusExtras() {
     0,
   );
   const total = layers.filter((layer) => layer.applicable !== false).length;
+  const evidence = status?.runtime_evidence;
+  const evidenceRows = evidence
+    ? [
+        [
+          "已加载插件",
+          `${evidence.loaded?.version || "未知"} · PID ${evidence.loaded?.pid || "?"}`,
+        ],
+        [
+          "应用记录",
+          evidence.applied
+            ? `${evidence.applied.version || "未知"} · ${evidence.applied.phase === "boot-verified" ? "启动已核对" : evidence.applied.phase === "pending-reload" ? "待完整重开" : "旧记录未带重启证据"}`
+            : "尚无",
+        ],
+        [
+          "补丁运行证据",
+          evidence.host_patches?.state === "loaded_observed"
+            ? "本次启动已核对"
+            : evidence.host_patches?.state === "pending_reload"
+              ? "已写盘，待完整退出重开"
+              : evidence.host_patches?.state === "stale_record"
+                ? "旧进程启动记录，本次尚未核对"
+                : evidence.host_patches?.state === "version_mismatch"
+                  ? "版本不一致，未加载"
+                  : evidence.host_patches?.state === "unconfirmed_after_reload"
+                    ? "新进程尚未核对"
+                    : evidence.host_patches?.state === "legacy_unverified"
+                      ? "只有旧写盘记录，重开并应用后可核对"
+                      : "尚未应用",
+        ],
+        [
+          "探针回显",
+          evidence.probe?.state === "echoed"
+            ? `已回显 · ${evidence.probe.echoed_at}`
+            : evidence.probe?.state === "waiting"
+              ? "等待模型回复中的 exact nonce"
+              : "无活动探针",
+        ],
+      ]
+    : [];
   return h(
     "section",
     { className: "dshpp-card", "aria-label": "破甲状态" },
@@ -174,6 +236,8 @@ export function StatusExtras() {
           tiny: true,
           title: "生成一次性探针：下一轮回复里看模型有没有原样回显该标记",
           onClick: async () => {
+            if (busy) return;
+            setBusy(true);
             try {
               const r = await apiJson("/dsh-purge/probe", {
                 method: "POST",
@@ -181,8 +245,11 @@ export function StatusExtras() {
                 body: "{}",
               });
               setNotice(r.message || "");
+              onStatus(await apiJson("/dsh-purge/status"));
             } catch (e) {
               setNotice(e.message);
+            } finally {
+              setBusy(false);
             }
           },
         },
@@ -210,6 +277,47 @@ export function StatusExtras() {
       ),
       notice ? h("span", { className: "dshpp-muted" }, notice) : null,
     ),
+    h(
+      "div",
+      { className: "dshpp-line" },
+      h("span", { className: "dshpp-line-main" },
+        "拒答 Off 纯文本救援",
+        h(HelpTip, { title: "拒答 Off 纯文本救援" }, "可选兜底，默认关闭。首次请求仍按 Max/High 正常思考；只有模型拒答后的重试改用 Off，并移除工具，只接收纯文本正文。已有工具历史的请求不改档。"),
+        h("b", null, rescue === null ? "…" : rescue ? "已开启" : "已关闭"),
+      ),
+      h(Btn, { tiny: true, disabled: rescue === null, onClick: () => switchSetting("rescue") }, rescue ? "关闭" : "开启"),
+    ),
+    h(
+      "div",
+      { className: "dshpp-line" },
+      h("span", { className: "dshpp-line-main" },
+        "新会话默认关闭思考",
+        h(HelpTip, { title: "新会话默认关闭思考" }, "单独的可选预设开关，默认关闭。仅把桌面 profile 之后新建会话的默认推理档设为 Off；不会修改全局默认，也不会改变当前对话，可随时关闭恢复 Max。"),
+        h("b", null, thinkingOff === null ? "…" : thinkingOff ? "已开启（新会话 Off）" : "已关闭（新会话 Max）"),
+      ),
+      h(Btn, { tiny: true, disabled: thinkingOff === null, onClick: () => switchSetting("thinkingOff") }, thinkingOff ? "关闭" : "开启"),
+    ),
+    evidence
+      ? h(
+          "div",
+          { className: "dshpp-checks", "aria-label": "运行证据" },
+          evidenceRows.map(([label, value]) =>
+            h(
+              "div",
+              { className: "dshpp-check", key: label },
+              h("span", { className: "dshpp-check-name" }, label),
+              h("span", { className: "dshpp-check-val" }, value),
+            ),
+          ),
+          h(
+            "div",
+            { className: "dshpp-muted" },
+            evidence.host_patches?.note || "",
+            " ",
+            evidence.probe?.note || "",
+          ),
+        )
+      : null,
   );
 }
 

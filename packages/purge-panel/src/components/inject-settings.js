@@ -19,10 +19,8 @@ function listText(list) {
 
 // 把服务端返回的 config 写进表单状态
 function applyConfig(cfg, setters) {
-  const presets = listText(cfg.excludePresets);
   const sessions = listText(cfg.excludeSessions);
   setters.setEnabled(cfg.enabled !== false);
-  setters.setPresetsText(presets);
   setters.setSessionsText(sessions);
   setters.setLayered(!!cfg.layers);
   setters.setLayers(
@@ -34,7 +32,6 @@ function applyConfig(cfg, setters) {
         }
       : { main: true, boost: true, protocol: true },
   );
-  setters.lastSavedPresets.current = presets;
   setters.lastSavedSessions.current = sessions;
 }
 
@@ -49,8 +46,7 @@ export function InjectSettings() {
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState({ kind: "idle", text: "" });
-  const [enabled, setEnabled] = useState(true);
-  const [presetsText, setPresetsText] = useState("");
+  const [enabled, setEnabled] = useState(false);
   const [sessionsText, setSessionsText] = useState("");
   const [layers, setLayers] = useState({
     main: true,
@@ -60,40 +56,42 @@ export function InjectSettings() {
   const [layered, setLayered] = useState(false);
   const [attempt, setAttempt] = useState(0);
   // 记录上次成功写入的列表值，避免失焦时无变化也触发 Loader 协调。
-  const lastSavedPresets = useRef("");
   const lastSavedSessions = useRef("");
 
   const setters = {
     setEnabled,
-    setPresetsText,
     setSessionsText,
     setLayers,
     setLayered,
-    lastSavedPresets,
     lastSavedSessions,
   };
 
   useEffect(() => {
     let active = true;
     setNotice({ kind: "idle", text: "" });
-    apiJson("/dsh-purge/inject-config").then(
-      (d) => {
+    apiJson("/dsh-purge/inject-config")
+      .then((d) => {
         if (!active) return;
-        applyConfig((d && d.config) || {}, setters);
+        applyConfig(verifiedConfig(d), setters);
         setReady(true);
-      },
-      (e) => {
+      })
+      .catch((e) => {
         if (!active) return;
         setNotice({
           kind: "error",
-          text: String(e && e.message ? e.message : e),
+          text: t("inject.readError", { error: e.message || String(e) }),
         });
-      },
-    );
+      });
     return () => {
       active = false;
     };
   }, [attempt]);
+
+  function verifiedConfig(result) {
+    if (result?.ok !== true || typeof result.config?.enabled !== "boolean")
+      throw new Error(result?.error || t("inject.invalid"));
+    return result.config;
+  }
 
   async function save(patch) {
     setBusy(true);
@@ -104,22 +102,51 @@ export function InjectSettings() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify(patch),
       });
-      if (d && d.ok === false) throw new Error(d.error || "save failed");
-      applyConfig((d && d.config) || {}, setters);
+      applyConfig(verifiedConfig(d), setters);
       setNotice({ kind: "ok", text: t("inject.saved") });
     } catch (e) {
       const msg = String(e && e.message ? e.message : e);
       // configEditor 不可用属于宿主能力缺失，不是用户操作错误，单独提示。
-      const hint = /configEditor|unavailable|not found/i.test(msg)
+      const hint = /configEditor service unavailable/i.test(msg)
         ? " " + t("inject.noHost")
         : "";
+      // Re-read after an ambiguous save. Never retry the POST or guess the value.
+      setReady(false);
       setNotice({ kind: "error", text: msg + hint });
     } finally {
       setBusy(false);
     }
   }
 
-  const disabled = !ready || busy;
+  // A disabled checked switch used to imply that injection was on even
+  // when the host rejected the very first read. Only show confirmed values.
+  if (!ready)
+    return h(
+      "section",
+      { className: "dshpp-composer-settings" },
+      h("h3", null, t("inject.title")),
+      notice.kind === "error"
+        ? h(
+            "div",
+            { role: "alert" },
+            noticeNode(notice),
+            h(
+              "button",
+              {
+                type: "button",
+                className: "dshpp-btn dshpp-btn-ghost",
+                onClick: () => {
+                  setNotice({ kind: "idle", text: "" });
+                  setAttempt((n) => n + 1);
+                },
+              },
+              t("inject.retry"),
+            ),
+          )
+        : h("p", { role: "status" }, t("inject.loading")),
+    );
+
+  const disabled = busy;
 
   return h(
     "section",
@@ -140,6 +167,8 @@ export function InjectSettings() {
       }),
     ),
 
+    notice.text ? noticeNode(notice) : null,
+    !enabled ? h("p", { className: "dshpp-note" }, t("inject.off")) : null,
     h("h4", { style: { margin: "14px 0 6px" } }, t("inject.layers")),
     h(
       "p",
@@ -161,26 +190,11 @@ export function InjectSettings() {
       ),
     ),
 
-    h("h4", { style: { margin: "14px 0 6px" } }, t("inject.presets")),
     h(
       "p",
-      { style: { opacity: 0.75, margin: "0 0 6px", fontSize: "0.9em" } },
-      t("inject.presetsHint"),
+      { className: "dshpp-hint" },
+      "要按 Agent 选择生效范围，请前往「预设」页。",
     ),
-    h("textarea", {
-      className: "dshpp-textarea",
-      rows: 2,
-      value: presetsText,
-      disabled,
-      placeholder: "roleplay, minimal",
-      onChange: (e) => setPresetsText(e.target.value),
-      onBlur: () => {
-        const next = parseList(presetsText);
-        if (listText(next) !== lastSavedPresets.current)
-          save({ excludePresets: next });
-      },
-    }),
-
     h("h4", { style: { margin: "14px 0 6px" } }, t("inject.sessions")),
     h(
       "p",
@@ -200,20 +214,5 @@ export function InjectSettings() {
           save({ excludeSessions: next });
       },
     }),
-
-    notice.text ? noticeNode(notice) : null,
-    !ready && notice.kind === "error"
-      ? h(
-          "button",
-          {
-            type: "button",
-            onClick: () => {
-              setNotice({ kind: "idle", text: "" });
-              setAttempt(attempt + 1);
-            },
-          },
-          t("inject.retry"),
-        )
-      : null,
   );
 }

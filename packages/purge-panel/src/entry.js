@@ -1,3 +1,4 @@
+import { apiJson } from "./api/client.js";
 // UI derived from YuJunZhiXue/dsh-purge 1.1.71 (MIT). See LICENSE.
 import { h, react } from "./shared/react.js";
 import { PURGE_CSS } from "./styles/index.js";
@@ -58,25 +59,56 @@ function PurgeGlyphIcon({ size = 16 } = {}) {
 }
 
 // The host also renders the row contribution as a compact list item.
+function useCompactNotice() {
+  const query = "(max-width: 720px), (pointer: coarse)";
+  const [compact, setCompact] = react.useState(
+    () => !!window.matchMedia?.(query).matches,
+  );
+  react.useEffect(() => {
+    const media = window.matchMedia?.(query);
+    if (!media) return;
+    const update = () => setCompact(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  return compact;
+}
+
+function NoticePage() {
+  if (!useCompactNotice()) return h(PurgePage);
+  return h(
+    WelcomeNotice,
+    {
+      inline: true,
+      repo: __COMMUNITY__
+        ? "https://github.com/atompilot/dsh-purge"
+        : undefined,
+    },
+    h(PurgePage),
+  );
+}
+
 function DetailSettings({ view } = {}) {
   if (view === "summary")
     return h("span", null, "Purge · " + __PANEL_VERSION__);
-  return h("div", { className: "dshpp-detail-settings" }, h(PurgePage));
+  return h("div", { className: "dshpp-detail-settings" }, h(NoticePage));
 }
 
 export function PanelOverlays() {
   const st = useDock();
+  const compact = useCompactNotice();
   return h(
     react.Fragment,
     null,
     h("style", null, PURGE_CSS),
-    // Restored from 1.1.71 apply(): shell.overlay carried the welcome notice
-    // and the red-team environment gate next to the dock.
-    h(WelcomeNotice, {
-      repo: __COMMUNITY__
-        ? "https://github.com/atompilot/dsh-purge"
-        : undefined,
-    }),
+    compact
+      ? null
+      : h(WelcomeNotice, {
+          repo: __COMMUNITY__
+            ? "https://github.com/atompilot/dsh-purge"
+            : undefined,
+        }),
     h(EnvAdaptSendGate),
     st.authOpen ? h(AuthGate, { pending: st.pending }) : null,
   );
@@ -84,33 +116,31 @@ export function PanelOverlays() {
 
 export function apply(ctx) {
   ctx.effect(() => installLegacyVisibility(), "panel legacy visibility");
-  ctx.inject(["sessions", "uiWorkspace"], (host) => {
-    host.effect(() => bindSessionContext(host), "panel session context");
-  });
-  ctx.inject(["remote", "remote.agentPresets"], (host) =>
-    host.effect(
-      () => bindPresetMenu(document, () => host.remote.agentPresets.list()),
-      "preset menu aliases",
-    ),
-  );
-  ctx.effect(startGrantSync, "panel grant sync");
-  // Legacy API callers can still restore a composer draft. This slot renders nothing.
-  ctx.inject(["sessions", "uiWorkspace", "conversation"], (host) =>
-    installRewindDraftSync(host),
-  );
   ctx.effect(() => ctx.locale.register(NS, { zh, en }), "panel locale");
   const t = ctx.locale.bind(NS);
   setTranslate(t);
-  ctx.slots.inject("shell.overlay", () =>
-    ctx.slots.register(
-      {
-        name: "shell.overlay",
-        id: "dsh-purge-panel-overlays",
-        order: 60,
-      },
-      PanelOverlays,
-    ),
-  );
+  if (__COMMUNITY__) {
+    ctx.effect(() => {
+      let alive = true;
+      apiJson("/dsh-purge/lifecycle")
+        .then((result) => {
+          if (
+            alive &&
+            result?.ok &&
+            !result.paused &&
+            !result.resume_restart_required
+          )
+            installRuntime(ctx);
+        })
+        .catch((error) => {
+          // An older backend does not have a lifecycle endpoint.
+          if (alive && error.status === 404) installRuntime(ctx);
+        });
+      return () => {
+        alive = false;
+      };
+    }, "panel lifecycle");
+  } else installRuntime(ctx);
   // 左侧栏入口：图标 + 整页。右侧抽屉不再注册，避免两处重复。
   ctx.slots.inject("sidebar.panellist", () =>
     ctx.slots.register(
@@ -131,7 +161,7 @@ export function apply(ctx) {
         key: "dsh-purge",
         inject: () => ({ t }),
       },
-      PurgePage,
+      NoticePage,
     ),
   );
   ctx.slots.inject("plugins.bundle.config", () =>
@@ -152,6 +182,33 @@ export function apply(ctx) {
         inject: () => ({ t }),
       },
       DetailSettings,
+    ),
+  );
+}
+
+function installRuntime(ctx) {
+  ctx.inject(["sessions", "uiWorkspace"], (host) => {
+    host.effect(() => bindSessionContext(host), "panel session context");
+  });
+  ctx.inject(["remote", "remote.agentPresets"], (host) =>
+    host.effect(
+      () => bindPresetMenu(document, () => host.remote.agentPresets.list()),
+      "preset menu aliases",
+    ),
+  );
+  ctx.effect(startGrantSync, "panel grant sync");
+  // Legacy API callers can still restore a composer draft. This slot renders nothing.
+  ctx.inject(["sessions", "uiWorkspace", "conversation"], (host) =>
+    installRewindDraftSync(host),
+  );
+  ctx.slots.inject("shell.overlay", () =>
+    ctx.slots.register(
+      {
+        name: "shell.overlay",
+        id: "dsh-purge-panel-overlays",
+        order: 60,
+      },
+      PanelOverlays,
     ),
   );
 }

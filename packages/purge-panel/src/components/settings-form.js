@@ -1,6 +1,9 @@
 import { apiUrl } from "../api/client.js";
 // UI derived from YuJunZhiXue/dsh-purge 1.1.71 (MIT). See LICENSE.
-import { incompleteApplyDetail } from "../shared/apply-result.js";
+import {
+  incompleteApplyDetail,
+  restoreFailure,
+} from "../shared/apply-result.js";
 import { runtimeRepairDetails } from "../shared/runtime-error.js";
 import {
   h,
@@ -39,9 +42,19 @@ import {
   versionChoiceLabel,
 } from "../shared/versions.js";
 
+const activeHandoffs = [
+  "starting",
+  "ready",
+  "waiting_for_quit",
+  "waiting_for_unlock",
+  "moving",
+];
+const stoppedHandoffs = ["expired", "failed", "helper_stopped", "unreadable"];
+
 export function PurgifySection({
   page = "status",
   active = true,
+  community = false,
   onStatus,
 } = {}) {
   const t = useT();
@@ -62,7 +75,10 @@ export function PurgifySection({
   const promptPending = useRef(false);
   const ownRef = useRef("");
   ownRef.current = ownServers;
-  const [patchBusy, setPatchBusy] = useState(false);
+  const [repair, setRepair] = useState(null);
+  const [confirmRepair, setConfirmRepair] = useState(false);
+  const [pendingAction, setPatchBusy] = useState(false);
+  const patchBusy = !!pendingAction;
   const [updateBusy, setUpdateBusy] = useState(false);
   const [canApplyUpdate, setCanApplyUpdate] = useState(false);
   const [updateJob, setUpdateJob] = useState(null);
@@ -295,14 +311,16 @@ export function PurgifySection({
   );
 
   const generation = useRef(0);
-  const refreshStatus = useCallback(() => {
+  const refreshStatus = useCallback((poll = false) => {
     const ticket = ++generation.current;
     const tr = tRef.current;
-    apiJson("/dsh-purge/status")
+    const request = apiJson("/dsh-purge/status")
       .then((d) => {
         if (ticket !== generation.current) return;
         if (d && d.ok) {
           setState(d);
+          setRepair(d.runtime_repair || null);
+          if (poll !== true) setConfirmRepair(false);
           try {
             setScannedAt(
               new Date().toLocaleTimeString("zh-CN", {
@@ -313,14 +331,26 @@ export function PurgifySection({
             );
           } catch {}
           setNotice((previous) =>
-            previous?.source === "status"
+            previous?.source === "status" || previous?.source === "handoff"
               ? { kind: "idle", text: "" }
               : previous,
           );
           if (d.channel) setChannel(d.channel);
           if (d.update && d.update.ok && !d.update.error)
             setUpdateInfo(d.update);
-          if (d.boot_full_quit && !suppressRestartAsk.current)
+          const nextPhase = d.asar_handoff?.phase;
+          if (
+            activeHandoffs.includes(nextPhase) ||
+            stoppedHandoffs.includes(nextPhase)
+          ) {
+            setAskRestart(false);
+          } else if (
+            d.boot_full_quit &&
+            !d.paused &&
+            !d.runtime_only &&
+            !d.resume_restart_required &&
+            !suppressRestartAsk.current
+          )
             setAskRestart(true);
         } else {
           setState(unavailableStatus(d?.error || "bad response"));
@@ -340,31 +370,98 @@ export function PurgifySection({
           text: tr("err.status", { error: e.message }),
         });
       });
+    if (poll === true) return request;
   }, []);
   useEffect(() => {
     if (active) refreshStatus();
+    if (active && page === "status")
+      globalThis.window?.addEventListener?.(
+        "purge-preset-saved",
+        refreshStatus,
+      );
     return () => {
+      globalThis.window?.removeEventListener?.(
+        "purge-preset-saved",
+        refreshStatus,
+      );
       generation.current++;
     };
-  }, [active, refreshStatus]);
+  }, [active, refreshStatus, page]);
+  const repairBusy = !!repair?.running;
+  useEffect(() => {
+    if (!repairBusy || !active) return;
+    let stopped = false;
+    let timer;
+    const poll = async () => {
+      try {
+        const { job } = await apiJson("/dsh-purge/runtime-repair");
+        if (stopped) return;
+        setRepair(job);
+        if (!job?.running) refreshStatus();
+        else timer = setTimeout(poll, 1500);
+      } catch (error) {
+        if (!stopped) {
+          setRepair({ error: error.message });
+          refreshStatus();
+        }
+      }
+    };
+    timer = setTimeout(poll, 1500);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [active, repairBusy, refreshStatus]);
+  const beginRepair = async () => {
+    setConfirmRepair(false);
+    setNotice({ kind: "idle", text: "" });
+    generation.current++;
+    setPatchBusy(true);
+    try {
+      const data = await apiJson("/dsh-purge/runtime-repair", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-purge-repair": "confirm",
+        },
+        body: JSON.stringify({ version: state.runtime_issue.version }),
+      });
+      setRepair(data.job);
+    } catch (error) {
+      setNotice({ kind: "error", text: error.message });
+      refreshStatus();
+    } finally {
+      setPatchBusy(false);
+    }
+  };
   const phase = state?.asar_handoff?.phase;
   useEffect(() => {
-    if (
-      page !== "status" ||
-      !active ||
-      ![
-        "starting",
-        "ready",
-        "waiting_for_quit",
-        "waiting_for_unlock",
-        "moving",
-      ].includes(phase)
-    )
-      return;
-    const timer = setInterval(refreshStatus, 2000);
+    if (page !== "status" || !active || patchBusy || repairBusy) return;
+    const stopped = stoppedHandoffs.includes(phase);
+    if (!stopped && !activeHandoffs.includes(phase)) return;
+    let polling = false;
+    const timer = setInterval(
+      async () => {
+        if (polling || globalThis.document?.hidden) return;
+        polling = true;
+        try {
+          await refreshStatus(true);
+        } finally {
+          polling = false;
+        }
+      },
+      stopped ? 15000 : 2000,
+    );
     return () => clearInterval(timer);
-  }, [page, active, phase, refreshStatus]);
+  }, [page, active, phase, patchBusy, repairBusy, refreshStatus]);
+  const settingsRequested = useRef(false);
+  const readSettings =
+    !community ||
+    page !== "status" ||
+    (state?.ok === true && !state.paused && !state.resume_restart_required);
   useEffect(() => {
+    if (!readSettings || settingsRequested.current) return;
+    settingsRequested.current = true;
     const tr = tRef.current;
     apiJson("/dsh-purge/update")
       .then((d) => {
@@ -409,7 +506,7 @@ export function PurgifySection({
         }
       })
       .catch(() => {});
-  }, []);
+  }, [readSettings]);
 
   const rejectNeedPrompt = useCallback((tr) => {
     setAskRestart(false);
@@ -423,25 +520,46 @@ export function PurgifySection({
       const label = tr(actionKey);
       const ticket = ++actionTicket.current;
       const run = () => {
-        setPatchBusy(true);
+        setPatchBusy(action);
         setAskRestart(false);
         setNotice({ kind: "idle", text: "" });
-        const applyContent = action === "apply" ? readPromptBox() : "";
-        fetch(apiUrl("/dsh-purge/" + action), {
+        const resume = action === "apply" && state?.paused;
+        const applyContent =
+          action === "apply" && !resume ? readPromptBox() : "";
+        // Ignore pre-write status reads. apiJson also invalidates the shared GET.
+        generation.current++;
+        apiJson("/dsh-purge/" + action, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify(
-            action === "apply" ? { content: applyContent } : {},
+            resume
+              ? { resume: true }
+              : action === "apply"
+                ? { content: applyContent }
+                : {},
           ),
         })
-          .then((r) => r.json())
           .then((d) => {
             if (ticket !== actionTicket.current) return;
-            if (responseNeedsPrompt(d)) {
+            if (!resume && responseNeedsPrompt(d)) {
               rejectNeedPrompt(tr);
               return;
             }
+            if (action !== "apply") {
+              const failure = restoreFailure(d, tr);
+              if (failure) throw Error(failure);
+              setNotice({
+                kind: "ok",
+                text: tr(
+                  action === "pause" ? "pause.requested" : "revert.done",
+                ),
+                source: action,
+              });
+              refreshStatus();
+              return;
+            }
             if (!d.ok) {
+              if (resume) refreshStatus();
               setNotice({
                 kind: "error",
                 text: tr("err.action", {
@@ -470,17 +588,27 @@ export function PurgifySection({
                 }),
               });
               refreshStatus();
-              if (d.restarting || d.needs_full_quit) {
+              if (!d.manualQuit && (d.restarting || d.needs_full_quit)) {
                 suppressRestartAsk.current = false;
                 setAskRestart(true);
               }
+              return;
+            }
+            if (d.resumed && !d.manualQuit) {
+              setNotice({
+                kind: "ok",
+                text: tr("pause.resume"),
+                source: "resume",
+              });
+              refreshStatus();
               return;
             }
             if (action === "apply") {
               if (d.manualQuit) {
                 setNotice({
                   kind: "ok",
-                  text: "补丁已写入磁盘，当前进程尚未加载。换包助手等待你完整退出（macOS 用 ⌘Q，Windows 从系统托盘退出）。确认换包完成后再手动打开 DSH，不会自动重启。",
+                  source: "handoff",
+                  text: "已写入磁盘。正在核对换包状态，请先不要退出。",
                 });
                 setAskRestart(false);
                 refreshStatus();
@@ -496,15 +624,21 @@ export function PurgifySection({
               }
               return;
             }
-            setNotice({ kind: "ok", text: tr("ok.done") });
-            refreshStatus();
           })
           .catch((e) => {
             if (ticket !== actionTicket.current) return;
-            setNotice({
-              kind: "error",
-              text: tr("err.action", { action: label, error: e.message }),
-            });
+            if (e.needPrompt) return rejectNeedPrompt(tr);
+            if (e.status === 409 || resume || action !== "apply")
+              refreshStatus();
+            const timedOut =
+              [408, 504].includes(e.status) ||
+              /\btime(?:d)?\s*out\b/i.test(e.message);
+            const text = e.hostBusy
+              ? tr("action.busy")
+              : timedOut
+                ? tr("action.timeout", { action: label, error: e.message })
+                : tr("err.action", { action: label, error: e.message });
+            setNotice({ kind: "error", text });
           })
           .finally(() => {
             if (ticket === actionTicket.current) setPatchBusy(false);
@@ -718,6 +852,10 @@ export function PurgifySection({
   }, [state, waitHostAfterUninstall]);
 
   const s = state;
+  const scoped = !!s?.runtime_only;
+  const paused = s?.paused;
+  const limited = paused || s?.resume_restart_required;
+  const incomplete = paused && s.pause_phase !== "paused";
   const located = !!(s && s.ai_base);
   const hostSurface = hostSurfaceOf(s);
   const desktopLikely =
@@ -848,32 +986,65 @@ export function PurgifySection({
         h(
           "div",
           { className: "dshpp-status-ops" },
-          h(
-            Btn,
-            {
-              kind: "primary",
-              className: "dshpp-btn-apply",
-              disabled: patchBusy || uninstallBusy || !overrideLoaded,
-              onClick: () => doAction("apply", "action.apply"),
-            },
-            patchBusy
-              ? t("btn.apply.busy")
-              : t("btn.apply") + (counts?.pending ? " " + counts.pending : ""),
-          ),
-          h(
-            Btn,
-            {
-              kind: "danger",
-              disabled: patchBusy || uninstallBusy,
-              onClick: () => doAction("revert", "action.revert"),
-            },
-            t("btn.revert"),
-          ),
+          (!scoped || paused) &&
+            h(
+              Btn,
+              {
+                kind: "primary",
+                className: "dshpp-btn-apply",
+                disabled:
+                  repairBusy ||
+                  !!s?.runtime_issue ||
+                  patchBusy ||
+                  uninstallBusy ||
+                  !!s?.resume_restart_required ||
+                  !!s?.pause_error ||
+                  (!paused && !overrideLoaded),
+                onClick: () => doAction("apply", "action.apply"),
+              },
+              pendingAction === "apply"
+                ? t("btn.apply.busy")
+                : t("btn.apply") +
+                    (!limited && counts?.pending ? " " + counts.pending : ""),
+            ),
+          !limited &&
+            h(
+              Btn,
+              {
+                kind: "danger",
+                disabled: repairBusy || patchBusy || uninstallBusy,
+                onClick: () => doAction("revert", "action.revert"),
+              },
+              pendingAction === "revert"
+                ? t("btn.apply.busy")
+                : t("btn.revert"),
+            ),
+          community &&
+            typeof s?.paused === "boolean" &&
+            (!limited || incomplete) &&
+            h(
+              Btn,
+              {
+                disabled:
+                  repairBusy ||
+                  !!patchBusy ||
+                  uninstallBusy ||
+                  !!s?.pause_error ||
+                  s?.ok !== true,
+                onClick: () => {
+                  if (window.confirm(t("pause.confirm")))
+                    doAction("pause", "btn.pause");
+                },
+              },
+              pendingAction === "pause"
+                ? t("btn.apply.busy")
+                : t(incomplete ? "pause.retry" : "btn.pause"),
+            ),
           h(
             Btn,
             {
               kind: "solid-danger",
-              disabled: patchBusy || uninstallBusy,
+              disabled: repairBusy || patchBusy || uninstallBusy,
               onClick: () => setAskUninstall(true),
             },
             uninstallBusy ? t("btn.uninstall.busy") : t("btn.uninstall"),
@@ -884,7 +1055,7 @@ export function PurgifySection({
               type: "button",
               className: "dshpp-scan",
               onClick: refreshStatus,
-              disabled: patchBusy || uninstallBusy,
+              disabled: repairBusy || patchBusy || uninstallBusy,
               title: t("scan.hint"),
             },
             scannedAt ? t("scan.recent", { time: scannedAt }) : t("scan.hint"),
@@ -898,39 +1069,198 @@ export function PurgifySection({
             sealedReady ? "宿主还没解开：点「应用」" : t("metric.unlocated"),
           )
         : null,
-      noticeNode(notice),
-      h(PatchHealth, { state: s }),
-      h(PatchGroupSwitches, { state: s, onSaved: refreshStatus }),
-      h(
-        "section",
-        { className: "dshpp-fold is-open" },
+      limited &&
         h(
-          "h4",
-          { className: "dshpp-fold-t" },
-          t("detail.title"),
-          h(
-            "span",
-            { className: "dshpp-fold-n" },
-            !s
-              ? t("detail.reading")
-              : s.ok === false
-                ? t("detail.unknown")
-                : s.ai_base
-                  ? counts
-                    ? `${counts.applied} / ${counts.denom}`
-                    : t("evidence." + evidence.kind)
-                  : t("detail.unlocated"),
-          ),
+          "p",
+          {
+            className: "dshpp-status-note",
+            role: incomplete ? "alert" : "status",
+          },
+          s.pause_error ||
+            t(
+              incomplete
+                ? "pause.incomplete"
+                : s.pause_restart_required
+                  ? "pause.requested"
+                  : s.resume_restart_required
+                    ? "pause.resume"
+                    : "pause.stopped",
+            ),
         ),
-        h(PatchGroups, { state: s }),
-      ),
-      h(PatchApplySteps, null),
-      h(
-        "details",
-        null,
-        h("summary", null, "高级选项"),
-        h(HooksDenySection, { onSaved: refreshStatus }),
-      ),
+      !(limited && ["pause", "resume"].includes(notice.source)) &&
+        noticeNode(notice),
+      (s?.runtime_issue || repair) &&
+        h(
+          "section",
+          {
+            className: "dshpp-fold is-open",
+            "aria-live": "polite",
+            style: { overflowWrap: "anywhere" },
+          },
+          repairBusy
+            ? h("p", null, repair.step || t("runtime.busy"))
+            : h(
+                "div",
+                null,
+                repair?.error && h("p", { role: "alert" }, repair.error),
+                repair?.result &&
+                  !s.runtime_issue &&
+                  h(
+                    "p",
+                    null,
+                    t("runtime.done"),
+                    repair.result.backup &&
+                      h(
+                        "span",
+                        null,
+                        " ",
+                        t("runtime.backup"),
+                        " ",
+                        repair.result.backup,
+                      ),
+                    ...(repair.result.warnings || []),
+                  ),
+                s?.runtime_issue &&
+                  h(
+                    "div",
+                    null,
+                    h("p", { role: "alert" }, s.runtime_issue.error),
+                    h(
+                      "details",
+                      null,
+                      h("summary", null, t("runtime.details")),
+                      h(
+                        "p",
+                        null,
+                        "DSH ",
+                        s.runtime_issue.version,
+                        " · ",
+                        s.runtime_issue.code,
+                      ),
+                      h(
+                        "code",
+                        null,
+                        s.runtime_issue.path,
+                        s.runtime_issue.target &&
+                          " → " + s.runtime_issue.target,
+                      ),
+                    ),
+                    s.runtime_issue.repairable &&
+                      (confirmRepair
+                        ? h(
+                            "div",
+                            null,
+                            h("p", null, t("runtime.help")),
+                            h(
+                              Btn,
+                              {
+                                kind: "primary",
+                                onClick: beginRepair,
+                                disabled: patchBusy || uninstallBusy,
+                              },
+                              t("runtime.confirm"),
+                            ),
+                            h(
+                              Btn,
+                              { onClick: () => setConfirmRepair(false) },
+                              t("runtime.cancel"),
+                            ),
+                          )
+                        : h(
+                            Btn,
+                            {
+                              kind: "primary",
+                              onClick: () => setConfirmRepair(true),
+                              disabled: patchBusy || uninstallBusy,
+                            },
+                            t("runtime.repair"),
+                          )),
+                    h(
+                      Btn,
+                      {
+                        onClick: refreshStatus,
+                        disabled: patchBusy || uninstallBusy,
+                      },
+                      t("runtime.check"),
+                    ),
+                  ),
+              ),
+        ),
+      !limited &&
+        scoped &&
+        h(
+          "div",
+          { className: "dshpp-scope-info", role: "status" },
+          h(
+            "strong",
+            null,
+            s.preset_mode === "invalid"
+              ? "预设配置无效，已暂停会话功能"
+              : "白名单模式 · 已选 " + s.preset_count + " 个预设",
+          ),
+          h(
+            "p",
+            null,
+            s.shared_patch_error ||
+              (s.shared_patch_detected
+                ? "检测到旧的共享补丁。请在「预设」页点击「保存并生效」，按提示重启 DSH。"
+                : s.preset_restart_required
+                  ? "已保存，等待重启。请完整退出并重开 DSH，当前进程仍可能使用旧补丁。"
+                  : "未勾选的预设使用原生会话行为。已还原的文件在完整退出并重开 DSH 后生效。"),
+          ),
+          h(
+            "p",
+            null,
+            s.session_log_exclusion
+              ? "日志排除已注册。符合白名单的请求不附带会话日志，其他请求遵循 DSH 设置。"
+              : "未检测到会话日志排除服务，请核对 DSH 的日志上传设置。",
+          ),
+          s.shell_patches?.length > 0 &&
+            h(
+              "p",
+              null,
+              "保留的桌面外壳修复 · " +
+                s.shell_patches.map((id) => "#" + id).join("、") +
+                "，所有预设共用。",
+            ),
+        ),
+      !limited && !scoped && h(PatchHealth, { state: s }),
+      readSettings &&
+        !scoped &&
+        h(PatchGroupSwitches, { state: s, onSaved: refreshStatus }),
+      !limited &&
+        h(
+          "details",
+          { className: "dshpp-fold dshpp-patch-details" },
+          h(
+            "summary",
+            { className: "dshpp-fold-t" },
+            t("detail.title"),
+            h(
+              "span",
+              { className: "dshpp-fold-n" },
+              !s
+                ? t("detail.reading")
+                : s.ok === false
+                  ? t("detail.unknown")
+                  : s.ai_base
+                    ? counts
+                      ? `${counts.applied} / ${counts.denom}`
+                      : t("evidence." + evidence.kind)
+                    : t("detail.unlocated"),
+            ),
+          ),
+          h(PatchGroups, { state: s }),
+        ),
+      !limited && !scoped && h(PatchApplySteps, null),
+      readSettings &&
+        !scoped &&
+        h(
+          "details",
+          null,
+          h("summary", null, "高级选项"),
+          h(HooksDenySection, { onSaved: refreshStatus }),
+        ),
       askUninstall
         ? h(
             "div",
@@ -973,18 +1303,20 @@ export function PurgifySection({
             ),
           )
         : null,
-      h(
-        "p",
-        {
-          className: "dshpp-hint",
-          style: {
-            margin: "8px 0 0",
-            color: "var(--dshpp-mute)",
-            fontSize: 12,
+      !scoped &&
+        !limited &&
+        h(
+          "p",
+          {
+            className: "dshpp-hint",
+            style: {
+              margin: "8px 0 0",
+              color: "var(--dshpp-mute)",
+              fontSize: 12,
+            },
           },
-        },
-        t("apply.hint"),
-      ),
+          t("apply.hint"),
+        ),
       s?.ok === true && !s.ai_base
         ? h(
             "p",
@@ -999,7 +1331,7 @@ export function PurgifySection({
             hostText(t, "warn.noRoot", hostSurface),
           )
         : null,
-      s && s.ai_base && s.override_status === "missing"
+      !limited && s && s.ai_base && s.override_status === "missing"
         ? h(
             "p",
             {
@@ -1024,7 +1356,13 @@ export function PurgifySection({
             onRestart: () => {
               suppressRestartAsk.current = true;
               setAskRestart(false);
-              restartDsh(setNotice, function () {}, t, hostSurface);
+              restartDsh(
+                setNotice,
+                function () {},
+                t,
+                hostSurface,
+                refreshStatus,
+              );
             },
           })
         : null,
