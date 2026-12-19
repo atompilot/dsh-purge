@@ -15815,7 +15815,10 @@ function WelcomeNotice(props = {}) {
     if (!open) return;
     let mounted = true;
     apiJson("/dsh-purge/notice-v1").then((result) => {
-      if (mounted && result?.accepted === true) setOpen(false);
+      if (mounted && result?.accepted === true) {
+        writeWelcomeAck();
+        setOpen(false);
+      }
     }).catch(() => {
     });
     return () => {

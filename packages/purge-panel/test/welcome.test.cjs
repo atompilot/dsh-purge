@@ -60,7 +60,13 @@ test("installer acknowledgement suppresses the notice and records the local ack"
         setItem: (...args) => writes.push(args),
       },
     },
-    fetch: async () => ({ json: async () => ({ ok: true, acked: true }) }),
+    fetch: async () => ({
+      ok: true,
+      status: 200,
+      statusText: "OK",
+      text: async () => JSON.stringify({ ok: true, accepted: true }),
+    }),
+    AbortController,
     setTimeout: (fn) => setTimeout(fn, 0),
     clearTimeout: (id) => clearTimeout(id),
   };
