@@ -70,11 +70,10 @@ jobs:
   installer:
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: ${{ fromJSON(vars.PURGE_CI_MACOS == 'true' && '["ubuntu-latest","macos-latest","windows-latest"]' || '["ubuntu-latest","windows-latest"]') }}
     # GitHub-hosted macOS runners are optional: they can stay queued for 15 minutes and be
     # cancelled during capacity/quota outages (observed 2026-12-29). Set the repository
     # variable PURGE_CI_MACOS=true to run them again; until then they are skipped.
-    if: matrix.os != 'macos-latest' || vars.PURGE_CI_MACOS == 'true'
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -196,8 +195,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    if: matrix.os != 'macos-latest' || vars.PURGE_CI_MACOS == 'true'
+        os: ${{ fromJSON(vars.PURGE_CI_MACOS == 'true' && '["ubuntu-latest","macos-latest","windows-latest"]' || '["ubuntu-latest","windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -249,8 +247,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
-    if: matrix.os != 'macos-latest' || vars.PURGE_CI_MACOS == 'true'
+        os: ${{ fromJSON(vars.PURGE_CI_MACOS == 'true' && '["macos-latest","windows-latest"]' || '["windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
