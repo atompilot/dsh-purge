@@ -6,6 +6,7 @@
 
 - **0.4.0-rc.2 适配**：DSH Desktop 0.4.0-rc.2（官方 macOS arm64 stable 签名包）纳入兼容声明与逐发行清单；登记该包 ASAR header（`faf5e4b4…`）与 3 个签名原生模块（`frame-forwarding` / `shared-texture-hop` / `shared-texture-ingress`）的完整 SHA-256，解包校验通过。Windows x64 与 develop 渠道的 rc.2 未验证，不推定兼容。
 - **上游并入**：新增 dsh-go（Android）支持与新状态页（磁盘写入、进程加载、安装版本、预设命中分开显示）；首屏「会话容错」加入 Off 起步 + retry；支持 0.4.0-alpha.1 与 0.4.0-rc.1；修复可选预设组件失效链接遮挡后续候选、拒答重试时中断流先按序交回已缓冲片段（1.9.7）；补齐拒绝重试覆盖、pnpm 10 profile store 迁移、Windows 换包确认、桌面默认推理档撤销边界。
+- **Windows 验收基线**：归档身份校验在 `atompilot/dsh-purge` 之外放行上游官方仓库 `kingcharleslzy-ai/dsh-purge` 的历史正式包身份（Windows 验收夹具以下载的上游 v1.8.17 作为迁移基线）；其他来源仍拒绝。
 - **自建信任根**：安装来源、更新检查与市场索引继续指向 `atompilot/dsh-purge`（`REPOSITORY` / `SOURCE_REPO`）。安装器 `--ack-welcome` 继续免去首次须知勾选；`scripts/quickstart.sh` 与 `scripts/purge-align.mjs` 保留，ACP profile 继续在支持范围内。
 
 ## 验证
