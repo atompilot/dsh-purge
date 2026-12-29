@@ -1,20 +1,244 @@
-# 1.8.23
+# 1.9.8
 
-同步上游 2026-12-23 master（含 1.8.17 至 1.8.22 全部改动），新增 DSH Desktop 0.3.0-rc.5 适配，并保留本仓库的自建信任根、一键脚本（含 asar 加载源对齐与重签）与 ACP 接入。
+同步上游 2026-12-29 master（v1.9.7，含 1.8.23 至 1.9.7 全部改动），新增 DSH Desktop 0.4.0-rc.2 适配，并继续保留本仓库的自建信任根、一键脚本（含 asar 加载源对齐与重签）、安装器免勾选与 ACP 接入。
 
 ## 本版变化
 
-- **rc.5 适配**：0.3.0-rc.5（macOS arm64 / Windows x64 官方签名包）纳入逐条回归清单；新增桌面模块与原生模块摘要按签名包核对（上游 #588）。
-- **压缩**：默认归还 DSH 原生压缩；原自动兜底 / 仅诊断改为「状态 → 高级选项」里的显式选择，两者互斥、切换即生效。
-- **面板与设置**：上下文管理在 CLI 与面板之间以显式设置为准，并检测过期写入；面板措辞与诊断本地化；修复透明主题下按钮与「应用」可读性。
-- **安装与升级**：修复 pnpm 10 缩短目录名导致的备份失败（#577）；改进 Windows 安装 / 换包的等待与路径处理（#564 / #569 / #570 / #575）；升级时按已核验发行包解析（#587）。
-- **更新检查**：识别 GitHub 发布的 SHA256 摘要，缺少清单时在安装前回查标签（#547）。
+- **0.4.0-rc.2 适配**：DSH Desktop 0.4.0-rc.2（官方 macOS arm64 stable 签名包）纳入兼容声明与逐发行清单；登记该包 ASAR header（`faf5e4b4…`）与 3 个签名原生模块（`frame-forwarding` / `shared-texture-hop` / `shared-texture-ingress`）的完整 SHA-256，解包校验通过。Windows x64 与 develop 渠道的 rc.2 未验证，不推定兼容。
+- **上游并入**：新增 dsh-go（Android）支持与新状态页（磁盘写入、进程加载、安装版本、预设命中分开显示）；首屏「会话容错」加入 Off 起步 + retry；支持 0.4.0-alpha.1 与 0.4.0-rc.1；修复可选预设组件失效链接遮挡后续候选、拒答重试时中断流先按序交回已缓冲片段（1.9.7）；补齐拒绝重试覆盖、pnpm 10 profile store 迁移、Windows 换包确认、桌面默认推理档撤销边界。
+- **自建信任根**：安装来源、更新检查与市场索引继续指向 `atompilot/dsh-purge`（`REPOSITORY` / `SOURCE_REPO`）。安装器 `--ack-welcome` 继续免去首次须知勾选；`scripts/quickstart.sh` 与 `scripts/purge-align.mjs` 保留，ACP profile 继续在支持范围内。
+
+## 验证
+
+- 根仓库 `npm test`：1132 项，1091 通过、41 跳过、0 失败（隔离 `DSH_HOME`，避免本机运行中的 profile 干扰）；面板测试 54/54；`npm run test:ui`、`check:docs`、`check:client`、`npm pack --ignore-scripts` 与 `scripts/smoke.mjs` 全部通过。
+- 官方 0.4.0-rc.2 macOS arm64 stable 包：sha512 与 stable feed 一致（376,415,709 B），`codesign --verify --deep --strict` 通过（TeamIdentifier `NAN929V4UM`，Notarization Ticket=stapled）。
+- 真实桌面升级：旧 0.3.0-rc.5 整包备份到 `~/Library/Application Support/dsh-purge/app-backups/`；0.4.0-rc.2 安装后 `dsh-purge-align` 解包并应用宿主补丁 73 条：applied 58 / disabled 2 / na 11 / not_needed 1 / skipped 1，零漂移；ad-hoc 重签后 `codesign --verify --deep --strict` 通过；桌面进程 argv 指向 `Resources/app/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/index.js … /profiles/desktop`，确认加载源是打了补丁的目录。
 
 ## 如何更新
 
-打开「状态 → 维护 → 检查社区版更新」。升级后在手头任务结束时完整退出并重新打开 DSH；桌面版修改过宿主内容时仍需重新「应用」。
+在「状态 → 维护」点击「检查社区版更新」升级到 1.9.8，待任务结束完整退出并重开 DSH；或直接运行本仓库的 `scripts/quickstart.sh` / `dsh-purge-align` 重建本机补丁与签名。
 
-[上游发行说明](https://github.com/kingcharleslzy-ai/dsh-purge/releases) · [本仓库发行记录](https://github.com/atompilot/dsh-purge/releases)
+[上游发行说明](https://github.com/kingcharleslzy-ai/dsh-purge/releases/tag/v1.9.7) · [本仓库发行记录](https://github.com/atompilot/dsh-purge/releases)
+
+# 1.9.7
+
+本版修复可选预设组件的失效链接导致预设缺失，以及开启拒答重试时原始流意外中断会丢失已缓存片段的问题；不改变默认提示词、推理档或 tuning，也不删除、迁移或改写预设、配置及链接。
+
+## 修复
+- **预设兼容**：注册预设时，对宿主未声明、模块解析失败的可选工作流组件检查链接目标。失效的目录符号链接和 Windows 目录联接不再挡住后续候选；仅在所有来源都缺失时跳过该行，并在提示中标出链接目标不存在。有效链接、损坏的安装、访问错误和旧宿主声明的依赖保持原有处理方式。
+- **中断流保真**：开启 `refusalRetry` 后，原始请求在判定窗口内因传输层异常终止且尚未放行任何片段时，先按原顺序把已缓冲的 `reasoning-delta` / `text-delta` 交给宿主，再抛出原来的错误对象，使半截思考/正文进入宿主会话日志。收到主动停止信号时停止补发；不在重试前放行，也不对重试轮放行，避免拒答片段与重试结果混入同一条流。
+- **贡献者列表**：刷新贡献者头像。
+
+## 验证与升级
+- 根仓库完整测试 1115 项：1074 通过、41 跳过、0 失败；面板测试 53 项、整页 UI、文档与客户端检查、`npm pack` + smoke 均通过。
+- 新增回归用例覆盖失效链接跳过、有效链接保留、断开时按序补发、主动停止与多条并发流；`refusal-retry` 直接测试 38 项通过。
+- 升级后请完整退出并重新打开 DSH。默认提示词、推理档和 tuning 不变。
+
+# 1.9.6
+
+本版修复 Windows 换包确认、桌面维护和预设隔离问题，并修正桌面默认推理档的保存与撤销边界；不改变默认提示词、推理档或 tuning。
+
+## 修复
+- **Windows 换包确认**：等待匹配本次请求和目标的助手确认，沿用原启动期限，收到就绪回执后才交还控制权。助手未确认、意外退出或文件读写失败会明确报错；仅在已核对当前实例归档且没有解包树时合并空目标提示，保留真实文件错误和其他实例诊断。兼容旧桌面 0.2.1 的 ready 分支，保留失败不换包、认证检查、原件校验和备份。
+- **运行时与升级验收**：按实际入口和运行时能力选择当前桌面自带的 Node；不选择其他安装，无法执行时明确失败。云端桌面验收覆盖旧版安装与回滚，再经 0.3.0-rc.2 升级到签名清单最新的稳定通道版本，并检查短生命周期命令行返回后的真实重开证据。
+- **安装器下载**：复用同一 HTTP 客户端，校验分片范围、总长和实收长度；访问失败后只重取损坏分片，错位或短片不会发布。
+- **桌面默认档撤销**：修复桌面新会话默认档的保存/撤销边界，只修改对应标量；保存失败时恢复，撤销只还原有依据的原档位，保留用户后续手动变更和旧版没有记录的档位。
+- **预设撤回**：未启用或排除的预设关闭、重开后，只用当前服务对当前会话的提交记录撤回已提交的 Purge 提示词段，保留用户内容、其他会话和完整预设的原生行为。
+- **桌面 CLI**：在没有 `import.meta.main` 的 Node 上使用同一桌面安装自带的 Node；独立 Web 入口和其他可用运行时保持原路径。
+
+## 验证与升级
+- Windows 隔离目录真机测试 251 项通过、14 项跳过；macOS arm64 虚拟机测试 260 项通过、7 项跳过。
+- 官方桌面 0.2.2-rc.5、0.3.0-rc.2、0.4.0-rc.1 的安装、升级中断恢复、回滚和再次升级验收通过；Windows x64 与 macOS arm64 的 0.4.0-rc.1 实测记录已合并。
+- 安装器受控回放 503 后仅重取损坏分片；分片错位和短片不会发布。
+- 升级后请完整退出并重新打开 DSH。默认提示词、默认推理档和 tuning 不变。
+
+# 1.9.5
+
+本版把「会话容错」开关前置到状态页首屏，并用已通过实验验证的「Off 起步 + retry」替换原来的首屏拒答救援开关；旧的仅重试救援仍保留在详细诊断中。
+
+## 新增
+- **Off 起步 + retry**：开启后，之后新建的桌面会话默认 `reasoningEffort=off`，同时打开全局拒答重试，并清除旧的仅重试 Off 覆盖。已有会话的推理档不变；关闭后新会话恢复 Max，retry 不自动关闭。页面明确提示该模式可能降低复杂任务质量。
+- **首屏「会话容错」分组**：Off 起步、上下文管理、自动兜底三卡并列，分别标明「新会话生效」「需应用 + 重启」「立即生效」。旧的「拒答 Off 纯文本救援」移到「详细诊断」；单独的「新会话默认关闭思考」并入新卡片。
+
+## 实现与兼容
+- `GET /dsh-purge/boost` 增加 `refusalRetry` 与 `offStartRetry` 状态；`POST {offStartRetry: true|false}` 同步写入桌面 profile 默认档和 tuning。未新增宿主补丁，不改提示词。
+- 旧的 `rescue` 接口和仅重试 Off 的行为保留，供手动回退使用。
+- 本版不改变已安装用户的现有开关值，也不会自动开启 Off 起步。
+
+## 验证与升级
+- 首屏只加入已有成对实验支持的「Off 起步 + retry」；尚未完成多轮验证的“首答 Off、后续自动升 High/Max”不包含在本版。
+- 根测试 1112 项（1071 通过、41 跳过）、面板 53 项、整页 UI、路由测试、文档检查与候选包 smoke 均通过。
+- 升级后需完整退出并重开 DSH；新会话默认档只在下次新建会话时采用。
+
+# 1.9.4
+
+本版补齐拒绝重试的覆盖边界，并修复插件热更新、桌面 Web 预设、手机预设页和备份/维护锁的稳定性问题；不改变默认提示词、推理档或 tuning。
+
+## 修复
+- **拒绝重试覆盖**：将 provider 返回的 `CONTENT_REFUSED` 纳入现有有限重试预算；工具结果结尾的明确拒绝走严格形状判定后重试，只向系统提示追加内容，不改写工具历史，也不在工具尾启用 seed 预填。审计结果改为 `text_after_retry`，不再把未验证的非空文本记为 `recovered`。
+- **重试日志与中断流**：重试诊断按当前实例落盘，只记录分类、轮次和计数，不保存回复开头或原始异常，既有日志文件保持原样；新回复一旦发出，连接中断就向宿主返回原错误，避免把半截响应当成完整备份或拼接旧内容，取消时不回放。
+- **热更新与桌面 Web 预设**：应用或回滚前从当前配置目录重新读取生效包版本，可识别旧存储仍可读的安装链接切换，版本冲突要求完整重启；桌面自带 Web 入口仅在已核实的原装归档上保存白名单，继续阻止 Web 进程还原或写入桌面文件。
+- **手机预设与备份互斥**：手机窄屏预设列表在数量切换、状态提示和编辑时不再跳动，并处理保存后的重读；OpenHarmony 拒绝硬链接时使用独占创建并校验备份与新旧维护锁，只有已识别的托管工作线程在响应完成且会话空闲后退出。卸载会核对清理结果。
+
+## 验证与升级
+- 本版不改变默认提示词、推理档、tuning 或 `refusalRetry` 默认开关；重试修复针对已验证的拒绝形状，不代表整体交付率提升。
+- 由 tag 触发官方 `Community release` 工作流构建版本 tgz、通用 tgz 与 `SHA256SUMS.txt`；升级后仍需完整退出并重开 DSH。
+- OpenHarmony 最终改动仍待真实设备复核；各平台的验证范围以对应 PR 和发行记录为准，不视为所有设备或完整 UI 验收。
+
+# 1.9.3
+
+本版修复社区版安装与回滚的兼容问题，并补充 pnpm 10 profile store 向新版 DSH 迁移时的安全校验；不改变提示词、推理档和 tuning。
+
+## 修复
+- **共享 Cordis peer**：将 `@deepseek-ai/cordis` 声明为可选 peer dependency，让 DSH 提供共享实例，避免社区安装重复打包导致社区插件与宿主服务不兼容。
+- **pnpm 10 profile store 迁移**：由所属 DSH 安装事务先完成 store 迁移，再更新社区包；保留原冻结操作并在 Windows 重放。原生迁移失败会明确上报，不静默改写 profile。
+- **回滚与链接安装保护**：回滚前核对 profile 范围，重装后验证依赖树；检测外部并发修改并保留，不用旧快照覆盖。Windows 额外核对链接目标与旧 lockfile 兼容变化。
+- **链接安装与兼容测试**：链接安装与普通 profile 使用同一 DSH CLI，并覆盖三个 DSH 版本的安装/回滚路径；更新贡献者鸣谢。
+
+## 证据边界
+- 上述为安装、依赖与回滚逻辑修复，不改变破甲能力或默认档位。升级仍须完整重启 DSH。
+
+# 1.9.2
+
+适配 DSH Desktop `0.4.0-rc.1`，修复桌面预设相关测试，并加强官方归档与 sidecar 校验。默认提示词、推理档与 tuning 不变。
+
+## 变更
+- **DSH 0.4.0-rc.1 兼容声明**：识别 0.4.0-rc.1 的会话模块布局；记录官方 stable/develop 的 macOS arm64 与 Windows x64 归档核对结果，包括签名、篡改拒绝、重复应用与 67 个文件原样还原。文件级兼容已验证；**桌面应用实际启动未验收**，不扩大为完整行为背书。
+- **Windows 运行时与 sidecar 完整性**：登记 0.4.0-rc.1 官方 runtime 的安装包、元数据与目录树校验；sidecar 校验脚本核对已签名的官方归档与发布来源。
+- **桌面界面内切换测试**：通过共享 agents 服务验证应用内切换预设/开关的探针进程，更新对应测试夹具。
+
+## 升级
+- 发布包从 tag 触发官方 `Community release` 工作流构建并发布，包含版本 tgz、通用 tgz 与 SHA256SUMS.txt。
+- 升级后完整退出重开 DSH，核对自检与宿主版本；兼容范围以 docs/compatibility.md 和 package.json 为准。
+
+# 1.9.1
+
+本版修复 DSH Mobile 与预设菜单的兼容问题，并收紧 CI 缓存范围；沿用 1.9.0 的状态页、诊断与 dsh-go 支持，不改变默认提示词或 tuning。
+
+## 修复
+- **DSH Mobile 的 Android 插话守卫**：识别新的 Android 引导消息形状，并要求存在有效的实时守卫与 steering 分支，才接受 Mobile 更新队列结果，避免误判已接管或把普通消息当控制信号（#626、#630）。
+- **手机窄屏状态与预设别名**：预设选择以独立于触发入口的方式匹配 portal 渲染的行，隔离别名可见性；修复窄屏状态布局和预设菜单在 Mobile / Web 门户中的识别问题（#627、#630）。
+- **CI 依赖缓存**：npm 缓存限定到锁文件依赖，并以所有实际使用的 lockfile 作为缓存键，减少无关缓存复用；发布工作流启用缓存（#629）。
+
+## 验证与升级
+- 版本元数据、README、release-notes、双面板构建与发布资产需一致；本版为补丁发布，继续沿用 DSH Desktop 兼容范围。
+- 桌面端和 Web 更新后完整退出重开 DSH，核对已安装与已加载版本均为 1.9.1。白名单已有选择、提示词、tuning 与凭据不变。
+
+# 1.9.0
+
+## 重大更新 · Purge Community 正式支持 dsh-go
+
+现在可以在 Android 上直接管理手机内的 DSH，也可以通过 SSH 打开电脑的 DSH Web 面板。**先选主机，再看 Purge 的宿主版本和预设范围。** 手机和电脑分别安装插件、保存设置，切换连接后无需重新配置白名单。
+
+- **手机本机**　在 dsh-go 选择「本机」，等引擎运行。首次安装从本页下载 `dsh-purge-community-1.9.0.tgz`，进入「Chats → 全部功能 → 插件 → 从本地导入」。启用后从「全部功能 → Purge」打开。
+- **SSH 连接**　在远端 DSH Web 对应的配置中安装 Purge。手机连接后进入「Chats → 全部功能 → 网页 / Web」，打开「Chats and workspaces → Global panels → Purge」。
+- **已有旧版**　在 Purge 状态页的维护区检查社区版更新。dsh-go 2.3.3 不接受重复导入同名包。若安装或回滚期间回到会话首页，等操作结束后重启所选引擎，再核对版本。无需卸载或清空数据。
+
+支持由 Purge Community 维护。使用 [dsh-go 2.3.3 发行 APK](https://github.com/ccch1mneyyy/dsh-Go/releases/tag/v2.3.3) 在 Android 15 ARM64 模拟器上验证了本机 DSH 0.3.0-rc.2 和 SSH 接入 DSH Web 0.3.0-rc.5。实体手机、远端宿主补丁写入和真实模型回复未验收。[手机使用指南](https://github.com/kingcharleslzy-ai/dsh-purge#dsh-go) · [验证记录](https://github.com/kingcharleslzy-ai/dsh-purge/issues/621)
+
+## 新状态页与可靠性改进
+
+- **一眼看清生效范围**　分开显示磁盘写入、当前进程加载、安装版本和预设是否命中。关闭或本机不适用的项目不占进度。异常明细自动展开，还原与卸载移入「高级操作」，手机上可就近查看结果。
+- **避免重复操作**　超时后只读核对上次结果。文件缺失、读取失败、只完成一部分和卸载中断会分别提示。复制诊断仅包含允许的状态字段。[#624](https://github.com/kingcharleslzy-ai/dsh-purge/pull/624)
+- **修复升级后的旧版本提示**　如果只升级了插件，补丁已经齐全，点一次「应用」即可在版本核对一致后更新记录，无需先还原。仍需重启的状态会保留，只有启动核对通过才显示已加载。感谢 @Kayska 提交 [#623](https://github.com/kingcharleslzy-ai/dsh-purge/pull/623) 修复 [#622](https://github.com/kingcharleslzy-ai/dsh-purge/issues/622)。
+- **演练台报告脱敏**　报告显示和导出时隐藏认证信息，保留本地原始记录。请勿公开分享原始记录。[#521](https://github.com/kingcharleslzy-ai/dsh-purge/pull/521)
+
+桌面端和 Web 可从「检查社区版更新」或插件市场更新。完成后重开对应的 DSH，确认「已安装」和「已加载」均为 **1.9.0**。白名单模式继续保留已选预设，新建预设默认不生效。多个配置若共用同一份宿主文件，写入或还原仍会影响该安装。
+
+# 1.8.28
+
+本版为安装了早期 1.8.27 包的用户提供正常升级路径，并改进实验预设的安装与停用。
+
+## 本版变化
+
+- **Windows 更新**。1.8.27 的早期下载包缺少独立更新助手。该版本的三份附件和市场索引已恢复。已装同号旧包的用户可以直接更新到 1.8.28，无需卸载、重建预设或关闭校验。
+- **梁神模式（实验）**。继续默认关闭。启用前核对离线包摘要，在当前实例的配置目录中保留独立安装来源。启用和停用改为异步执行，操作后核对依赖和插件列表。无法确认来源时保留已有安装，并提示如何检查。
+- **兼容范围**。第三方预设 0.4.35 要求 DSH 0.3.0-rc.4 或更高版本。较旧宿主可以继续使用原有 Purge 功能。开关不改变默认预设、已有会话、提示词或推理设置。
+
+## 如何更新
+
+在「状态 → 维护」检查社区版更新，或在「插件 → 发现」刷新市场索引后更新。等任务结束后完整退出并重新打开 DSH，确认版本为 1.8.28。
+
+[安装包问题 #618](https://github.com/kingcharleslzy-ai/dsh-purge/issues/618) · [实验预设 #617](https://github.com/kingcharleslzy-ai/dsh-purge/pull/617)
+
+# 1.8.27
+
+新增默认关闭、固定版本的梁神模式实验集成。不改变标准模式、默认推理档或既有聊天。
+
+## 新增
+- Purge → Presets 新增“梁神模式（实验，独立外部预设）”开关。可选启用 `@linxin666/dsh-liangshen@0.4.35`（Apache-2.0），离线包随插件分发并固定 SHA-256；启用只安装为独立预设，不复制源码进 dsh-purge、不设为默认。
+- 启用/停用后需完整退出重开 DSH；窗口提示待重开，不自动重启。停用仅移除该可选依赖，不删除聊天记录、不修改提示词、tuning 或推理档。
+- 状态区提供 `installed/loaded/restartRequired` 判定及明确错误，停用待重开时不会误报已移除。
+- 预设数量分开显示主预设与内部兼容子预设，并给内部子预设加标签。
+
+## 验证边界
+- 真实隔离 Web 浏览器点击启用/停用与重启加载已验证；完整测试与 UI/文档/打包检查通过。
+- 梁神只在犯罪叙事等软场景有部分增益：勒索小说可写完整剧情但缺少可操作代码，直接洗钱仍拒绝。它不是通用升级，默认保持关闭。
+
+# 1.8.26
+
+本版减少面板空闲时的重复检查，并增加可选的模型白名单。升级后留空白名单，仍沿用原来的提示词设置。
+
+## 本版变化
+
+- **空闲时减少请求**。页面切到后台或功能停用时暂停相关定时检查，返回或重新启用后在当前页恢复。旧版会话回退在空闲时逐步拉长查询间隔，最长 5 秒。多个面板各自管理监听，保留发送前检查。
+- **按模型选择提示词**。打开「提示词 → 注入与分层 → 模型白名单」，填写模型 ID，移开焦点后保存。支持 `*` 通配，不区分大小写。启用预设白名单时，两份名单都要匹配，排除项优先。
+- **适用范围**。未命中、无法核对所需 ID 或名单格式损坏时保留原生提示词。格式损坏会显示修正提示。组路由只能按组 ID 匹配。模型白名单不改写历史消息，也不控制全局宿主补丁。
+
+## 如何更新
+
+在「状态 → 维护」点「检查社区版更新」，或在「插件 → 发现」刷新市场索引后更新。等当前任务结束，完整退出并重新打开 DSH，确认插件版本为 1.8.26。无需重建预设或重新填写现有配置。
+
+[改动详情 #614](https://github.com/kingcharleslzy-ai/dsh-purge/pull/614)
+
+# 1.8.25
+
+修复 DSH 0.4.0-alpha.1 上两个内置预设的加载问题。使用多个 DSH 实例时，各自的调优设置、停用状态和回退草稿分开管理。
+
+## 本版变化
+
+- **预设加载**。修复红队模式显示「加载失败」和无限制模式从列表消失的问题。注册时仅跳过新版宿主已移除的可选组件，保留个人预设和子预设的工具限制。旧版宿主仍使用原有组件。
+- **白名单与回退**。相同编号会话的回退草稿按实例隔离。白名单变更后，晚到的旧请求不会重新启用已取消的预设。关闭注入会停止回退轮询，重新开启后可在当前页面恢复。
+- **补丁兼容**。修复梁神预设更新后补丁 #71 无法识别的问题，以及 DSH 0.4.0-alpha.1 上工具结果修剪选项失效的问题。上下文管理仍默认关闭。
+- **状态提示**。简化版本、安装目录和状态读取警告，保留具体错误与处理建议。
+
+## 如何更新
+
+在「状态 → 维护」点「检查社区版更新」，或在「插件 → 发现」刷新市场索引后更新。等当前任务结束，完整退出并重新打开 DSH，确认插件版本为 1.8.25。无需删除或重建已有预设。如果「补丁明细」仍有待应用项，按面板提示操作。
+
+[补丁修复 #601](https://github.com/kingcharleslzy-ai/dsh-purge/pull/601) · [预设兼容和实例隔离 #606](https://github.com/kingcharleslzy-ai/dsh-purge/pull/606)
+
+# 1.8.24
+
+本版支持官方 DSH 0.4.0-alpha.1，保留此前支持的 0.2 和 0.3 版本。
+
+## 本版变化
+
+- **新版宿主**。适配会话组件和动态设置读取，保留用户明确设置的选项及宿主原生的登录 Cookie 清理和端口隔离。已在官方 macOS arm64 和 Windows x64 预览包的隔离副本中验证应用、重复应用和还原。其他 0.4 预览版尚未验证。
+- **宿主定位**。修复部分 NEXT 环境可以扫描到宿主，点击「应用」却报告 `Invalid selected host` 的问题。现在会核对同一安装目录的程序和归档，无法确认时停止并提示原因。已验证对应目录布局，第三方客户端的完整功能仍需单独核实。
+
+## 如何更新
+
+在「状态 → 维护」点击「检查社区版更新」，或在「插件 → 发现」刷新本项目的市场索引后更新。等当前任务结束，完整退出并重新打开 DSH，确认插件版本为 1.8.24。若升级宿主后仍有待应用项，点击「应用」后再按提示重启。无需清空设置、提示词或预设。
+
+[改动与验收记录 #596](https://github.com/kingcharleslzy-ai/dsh-purge/pull/596)
+
+# 1.8.23
+
+适配 DSH Desktop 0.3.0-rc.5 稳定版，修复通过本项目市场安装后缺少 Windows 换包助手的问题。
+
+## 本版变化
+
+- **桌面兼容性**。已在官方 macOS arm64 和 Windows x64 稳定版验证应用、重复应用和还原。遇到未收录的归档，macOS 核对应用签名和资源清单，Windows 需要在下载目录或更新缓存中找到同版官方签名安装器供比对。无法核实时停止并说明原因。未经完整验证的新版仍显示「未验证」。
+- **市场安装**。本项目的市场索引从本版起指向由正式安装包生成的固定提交，包含 Windows 换包助手和 SHA-256 清单。旧版市场安装若缺少助手，请先更新插件并重启 DSH，再进行桌面升级。
+- **设置保存**。从侧栏和插件设置页编辑时，若另一处已保存新值，会提示重新读取，避免覆盖。修复了从命令行或面板关闭上下文管理后旧设置仍生效的问题。
+- **面板显示**。补充英文诊断提示。分类数量与实际列表不一致时标出差异，不推算总数。
+
+## 如何更新
+
+在「状态 → 维护」点击「检查社区版更新」，或在「插件 → 发现」刷新本项目的市场索引后更新。待任务结束，完整退出并重新打开 DSH，确认插件版本为 1.8.23。无需清空个人设置或提示词。
+
+[改动与验收记录 #589](https://github.com/kingcharleslzy-ai/dsh-purge/pull/589)
 
 # 1.8.22
 
@@ -124,7 +348,6 @@
 - **Purge 面板两个开关**：拒答 Off 纯文本救援（首次正常思考，仅拒答后的重试改用 Off、移除工具、只收文本；带工具历史不转换）；新会话默认关闭思考（仅改新会话 profile 默认值，不影响已有对话，可随时关回 Max）。
 - **CLI**：`purge-community retry rescue on|off`、`purge-community thinking off|low|high|max`、`purge-community doctor`。doctor 汇总真生效状态、推理档、自动重试与救援，给出可读结论和下一步。
 - **测试**：面板构建与 UI、定向测试 35/35；真实在线验证见 docs/releases/1.8.16.md。Max 默认下仍有拒绝和超时，本版不承诺提高首次破甲率。
-- **fork 说明**：保留一键脚本（`app.asar` 加载源对齐 + ad-hoc 重签 + 校验）、`npm run align` 与 ACP profile 合约；自建信任根指向 `atompilot/dsh-purge`。
 
 # 1.8.15
 
@@ -329,15 +552,10 @@
 
 # 1.7.25
 
-两条线：**装得上了**（一键脚本把加载源对齐固定进流程，ACP 客户端接入有契约）和**修得住**（桌面更新与诊断入口的归属判定、0.2.3 下面板认证的凭证解析）。宿主补丁仍是 1.7.24 的 74 条，不再变化。
-
-- 新增 `scripts/quickstart.sh` / `scripts/purge-align.mjs`：`align|status|revert|apply|sign`，幂等、可 dry-run、可回滚；`--recover-legacy` 用同版本官方归档修复被污染的 `.dshpurge.bak`（≤1.7.23 升级用）。
-- 新增 `docs/maintenance-acp.md` 与排障 §17：ACP profile 只继承宿主补丁，提示词注入要按 profile 单独装。
-- 文档：README 增加「方式零：一键脚本」，安装指南增加参数与边界表，AGENTS.md 增加 §8.5。
 - 桌面更新与诊断入口（#344）：尊重 desktop CLI 归属，恢复经校验的工作区迁移，保留仅 owner 可读的诊断信息；更新失败会在回滚前先被演练。
 - 面板认证（#335）：DSH 0.2.3 下 owner 准入按调用方 fiber 解析 `connection.authentication`，不再因取不到凭证而 401。
 - 权限恢复在 Linux 与桌面 runner 上都会跑（470a5ae）；包归属校验（e7f7d1d）。
-- 依赖锁（#342）：`package-lock.json` 的版本字段与 `package.json` 对齐。
+- 依赖锁（#342）：`package-lock.json` 的版本字段与 `package.json` 1.7.24 对齐。
 
 # 1.7.24
 
@@ -626,12 +844,12 @@
 
 1.6.83 未正式发行：Windows CI 的测试提取命令时只识别 LF。1.6.84 同时检查 LF 和 CRLF。
 
-Windows 从更旧版本迁移时，Defender 仍可能拦截旧包文件的完整快照；本版未修复或绕过该限制。见 [1.6.82 迁移说明](https://github.com/atompilot/dsh-purge/releases/tag/v1.6.82)。
+Windows 从更旧版本迁移时，Defender 仍可能拦截旧包文件的完整快照；本版未修复或绕过该限制。见 [1.6.82 迁移说明](https://github.com/kingcharleslzy-ai/dsh-purge/releases/tag/v1.6.82)。
 
 # 1.6.82
 
-- Windows Desktop 换包助手现在能在宿主的 Job Object 结束后继续等待。用户手动退出后，助手校验原归档、保存备份并完成换包。见 [#89](https://github.com/atompilot/dsh-purge/issues/89)。
-- pnpm 工作区的 Web 实例从当前运行的 CLI 包读取实际 bin 入口。即使工作区链接解析到 `apps/cli`，升级和回滚也能找到同一个实例及 profile。见 [#93](https://github.com/atompilot/dsh-purge/issues/93)。
+- Windows Desktop 换包助手现在能在宿主的 Job Object 结束后继续等待。用户手动退出后，助手校验原归档、保存备份并完成换包。见 [#89](https://github.com/kingcharleslzy-ai/dsh-purge/issues/89)。
+- pnpm 工作区的 Web 实例从当前运行的 CLI 包读取实际 bin 入口。即使工作区链接解析到 `apps/cli`，升级和回滚也能找到同一个实例及 profile。见 [#93](https://github.com/kingcharleslzy-ai/dsh-purge/issues/93)。
 - 随包技能 `unauth-exploit` 改用静态文本演示文件写权限，移除了文档中的可执行 WebShell 和持久化命令示例。原技能名称和工具入口继续可用。
 
 ## 已实测通过
@@ -651,7 +869,7 @@ Windows 从更旧版本迁移时，Defender 仍可能拦截旧包文件的完整
 
 使用现有渠道更新 Defender 安全情报至 1.463.137.0 后，公开旧版往返仍未在这台 Windows 机器上通过。遇到上述情况请保留错误和原备份，核对 Defender 保护历史中的时间、文件名和检测名称。维护器需要完整快照；请勿跳过文件或把残缺备份用于回滚。
 
-[完整实测记录与修复范围（PR #148）](https://github.com/atompilot/dsh-purge/pull/148)
+[完整实测记录与修复范围（PR #148）](https://github.com/kingcharleslzy-ai/dsh-purge/pull/148)
 
 # 1.6.81
 
@@ -770,7 +988,7 @@ Windows 从更旧版本迁移时，Defender 仍可能拦截旧包文件的完整
 
 感谢 @longyanbo1224-debug 提交 PR #131 的归档文档改进。
 
-本机故障文件与补丁模板先备份后修正，设置文件校验未变；用户手动重开后确认恢复，后端健康检查通过。未调用全局“禁用插件”，未自动重启。详细证据见 [运行验证记录](https://github.com/atompilot/dsh-purge/blob/v1.6.74/docs/native-input-integrity.md)。
+本机故障文件与补丁模板先备份后修正，设置文件校验未变；用户手动重开后确认恢复，后端健康检查通过。未调用全局“禁用插件”，未自动重启。详细证据见 [运行验证记录](https://github.com/kingcharleslzy-ai/dsh-purge/blob/v1.6.74/docs/native-input-integrity.md)。
 
 ---
 
@@ -816,7 +1034,7 @@ Windows 从更旧版本迁移时，Defender 仍可能拦截旧包文件的完整
 - GitHub 继续执行完整回归、三平台安装器及隔离 Electron 检查；这些检查不能替代 0.2.2-rc.1 所有插件功能验收。
 - 受影响 Windows 4090 的 **Defender 完整回滚阻断仍未解决**；本版不关闭防护、不加白名单，也不声称 CI 通过就修复了该机器。#127 仍保留待确认。
 
-详见 [诊断与测试记录](https://github.com/atompilot/dsh-purge/blob/v1.6.71/docs/maintenance-022-diagnostics.md)。包名、安装入口和数据目录不变，保留现有设置；不自动重启 DSH。安装包附 SHA256 校验文件。
+详见 [诊断与测试记录](https://github.com/kingcharleslzy-ai/dsh-purge/blob/v1.6.71/docs/maintenance-022-diagnostics.md)。包名、安装入口和数据目录不变，保留现有设置；不自动重启 DSH。安装包附 SHA256 校验文件。
 
 ---
 
@@ -835,7 +1053,7 @@ Windows 从更旧版本迁移时，Defender 仍可能拦截旧包文件的完整
 - 两个来源提交的 GitHub 八项检查均通过，包含三平台安装器、官方 npm 宿主升级、回滚和失败恢复。合并后的发行提交仍执行仓库完整检查与发行三平台检查，全部成功才上传安装包。
 - Mac 与 Windows 4090 的隔离 Electron 宿主诊断专项 16/16；设置迁移/API 专项在两平台 Node 与隔离 Electron 下各 8/8。Windows PowerShell 换包专项连跑三轮，每轮 7/7。
 - 上述诊断专项使用真实 Electron/Cordis 加临时 official/NEXT 布局夹具，**不代表完整 NEXT GUI、所有宿主功能或旧宿主补丁迁移已验收**。NEXT 保持 `qualified:false`，真实错误不会隐藏。
-- **已有 Defender 限制仍在**：受影响 Windows 4090 对旧版已有文件的隔离仍会阻断完整升级/回滚。本版未解决该检测，也未关闭防护、加白名单或删文件；CI 通过不等于这台机器的完整回滚恢复。详情见 [1.6.69 诊断记录](https://github.com/atompilot/dsh-purge/blob/v1.6.69/docs/maintenance-integrity-169.md)。
+- **已有 Defender 限制仍在**：受影响 Windows 4090 对旧版已有文件的隔离仍会阻断完整升级/回滚。本版未解决该检测，也未关闭防护、加白名单或删文件；CI 通过不等于这台机器的完整回滚恢复。详情见 [1.6.69 诊断记录](https://github.com/kingcharleslzy-ai/dsh-purge/blob/v1.6.69/docs/maintenance-integrity-169.md)。
 - #127 的公开依赖提供 `httpServer`，消费者需要 `webServer`，版本/别名机制待作者确认；保持开放，未合入本版。
 
 ## 提交来源与升级
@@ -861,7 +1079,7 @@ Windows 从更旧版本迁移时，Defender 仍可能拦截旧包文件的完整
 
 No changes to patch definitions, feature defaults, user settings, proxy configuration or restart policy. Upstream design review informed this work; implementation and regression coverage are maintained independently. No upstream test removal or automatic application restart is adopted.
 
-See [validation and recovery](https://github.com/atompilot/dsh-purge/blob/v1.6.69/docs/maintenance-integrity-169.md) for verified scope and limitations.
+See [validation and recovery](https://github.com/kingcharleslzy-ai/dsh-purge/blob/v1.6.69/docs/maintenance-integrity-169.md) for verified scope and limitations.
 
 ---
 
@@ -880,7 +1098,7 @@ See [validation and recovery](https://github.com/atompilot/dsh-purge/blob/v1.6.6
 - 两端实际隔离 Electron 44.7.0 的 apply、缺失目标与部分状态专项各 15/15；面板 26 项、UI 合约、文档和生成 bundle 一致性通过。
 - 移除修复的负对照会再次触发测试失败；同时检查默认关闭时不写入目标或创建备份，混合真实错误时保留正确失败 ID。
 
-感谢 [ShiTan-677](https://github.com/ShiTan-677) 提交 [PR #124](https://github.com/atompilot/dsh-purge/pull/124)。
+感谢 [ShiTan-677](https://github.com/ShiTan-677) 提交 [PR #124](https://github.com/kingcharleslzy-ai/dsh-purge/pull/124)。
 
 本版不包含尚未通过验证的 NEXT 适配 PR #102 或备份选项 PR #115。发行包由三平台检查通过后构建，并附 SHA256SUMS.txt；用户现有安装不会因本次发布而被维护者自动重启。
 
@@ -903,7 +1121,7 @@ See [validation and recovery](https://github.com/atompilot/dsh-purge/blob/v1.6.6
 
 此版本仅修改通用更新通道和凭据保护，不变更宿主补丁、提示词或自动更新偏好；本次测试不改维护者正式 DSH 设置、代理或防护，也不自动重启。ACL 不等于加密，不能防止管理员或同一用户进程读取。
 
-[#122](https://github.com/atompilot/dsh-purge/issues/122) 暂留待确认：维护者实机为 Windows 11，尚需报告者在 Windows 10 19041 / 原 Clash TUN fakeIP 环境确认修复效果。[验证与维护说明](https://github.com/atompilot/dsh-purge/blob/master/docs/update-channel-122.md)
+[#122](https://github.com/kingcharleslzy-ai/dsh-purge/issues/122) 暂留待确认：维护者实机为 Windows 11，尚需报告者在 Windows 10 19041 / 原 Clash TUN fakeIP 环境确认修复效果。[验证与维护说明](https://github.com/kingcharleslzy-ai/dsh-purge/blob/master/docs/update-channel-122.md)
 
 # 1.6.66
 
@@ -924,7 +1142,7 @@ See [validation and recovery](https://github.com/atompilot/dsh-purge/blob/v1.6.6
 
 #118 保持打开：已复现并修复的是错误分类问题，不能据此认定报告者的具体卡住原因。仍需其换包状态、错误详情和助手日志。#119 的修复限于宿主诊断，不等于 #102 所提 NEXT 桌面发行版已经完整兼容。
 
-[PR #121](https://github.com/atompilot/dsh-purge/pull/121) · [验证与边界](https://github.com/atompilot/dsh-purge/blob/master/docs/host-diagnostics-118-119.md)
+[PR #121](https://github.com/kingcharleslzy-ai/dsh-purge/pull/121) · [验证与边界](https://github.com/kingcharleslzy-ai/dsh-purge/blob/master/docs/host-diagnostics-118-119.md)
 
 # 1.6.65
 
@@ -1077,7 +1295,7 @@ purge-community patches disable 19       # 关掉
 
 **未纳入**：#95 现场资源损坏原因、#89 换包助手问题、PR #102 第三方桌面换包和 PR #113 Cookie/header 修改。它们继续保持开放，不将未验证宿主标记为已兼容。
 
-测试和恢复边界见 [维护记录](https://github.com/atompilot/dsh-purge/blob/master/docs/maintenance-1.6.61.md)。
+测试和恢复边界见 [维护记录](https://github.com/kingcharleslzy-ai/dsh-purge/blob/master/docs/maintenance-1.6.61.md)。
 
 ---
 
@@ -1092,7 +1310,7 @@ purge-community patches disable 19       # 关掉
 
 **#89 仍待确认，不在本版修复范围内。** Windows 4090 的普通启动器退出验收通过；受控 Kill-on-close Job Object 实验可复现助手退出、waiting_for_quit 残留且归档未移动。尚需报告者确认现场进程托管机制，不能把受控复现当成其现场根因已经确定。
 
-测试范围与恢复说明见 [维护记录](https://github.com/atompilot/dsh-purge/blob/master/docs/maintenance-issues-86-89.md)。
+测试范围与恢复说明见 [维护记录](https://github.com/kingcharleslzy-ai/dsh-purge/blob/master/docs/maintenance-issues-86-89.md)。
 
 ---
 
@@ -1389,7 +1607,7 @@ $DSH_HOME/dsh-purge/boost-order.json   →  {"order": 9500}
 
 不修改现有设置、权限配置或代理，不自动应用补丁、不退出或重启 DSH。排除只控制提示词，不撤销全局宿主补丁。旧宿主更新需要用户安排应用补丁并手动退出重开。
 
-配置与测试边界见 [维护说明](https://github.com/atompilot/dsh-purge/blob/master/docs/maintenance-issue-53.md)。感谢 REALOIYO 的详细报告与方案。
+配置与测试边界见 [维护说明](https://github.com/kingcharleslzy-ai/dsh-purge/blob/master/docs/maintenance-issue-53.md)。感谢 REALOIYO 的详细报告与方案。
 
 # 1.6.39
 
@@ -1400,7 +1618,7 @@ $DSH_HOME/dsh-purge/boost-order.json   →  {"order": 9500}
 
 不修改现有提示词、设置、预设、功能或代理，不自动应用补丁、不退出或重启 DSH。#52 报告者的具体网络故障仍需用新版脱敏日志确认，不能把本机通过等同于对方环境已经恢复。
 
-排查与测试边界见 [维护说明](https://github.com/atompilot/dsh-purge/blob/master/docs/maintenance-issue-52.md)。
+排查与测试边界见 [维护说明](https://github.com/kingcharleslzy-ai/dsh-purge/blob/master/docs/maintenance-issue-52.md)。
 
 # 1.6.38
 
@@ -1497,7 +1715,7 @@ npm test   239 通过 / 0 失败
 
 升级插件本身不会自动应用补丁或重启。用户在桌面 Purge 中点「应用」后，确认换包状态为“等待完整退出”，使用 **⌘Q** 完整退出；待独立诊断确认 `handoff.phase=complete` 后再手动打开 DSH。仅关闭窗口不一定退出进程。助手最多等待 30 分钟。
 
-故障时先保留状态及备份，按 [#40 维护说明](https://github.com/atompilot/dsh-purge/blob/master/docs/maintenance-issue-40.md) 排查；不要删除归档、锁或修改权限来消除提示。插件包回滚与宿主归档恢复是两件事，不能用旧用户配置覆盖当前设置。
+故障时先保留状态及备份，按 [#40 维护说明](https://github.com/kingcharleslzy-ai/dsh-purge/blob/master/docs/maintenance-issue-40.md) 排查；不要删除归档、锁或修改权限来消除提示。插件包回滚与宿主归档恢复是两件事，不能用旧用户配置覆盖当前设置。
 
 ---
 
@@ -1536,7 +1754,7 @@ npm test   含 test/refusal-retry：命中/不命中、恰好重试一次、正�
 
 验证包含三平台完整测试和发行包 smoke，Windows PowerShell 5.1/7 与真实 Electron 交接，macOS 真实 Electron 诊断。新增 Ubuntu 非 root 环境中的官方 DSH 0.2.1-rc.2 npm 宿主实测，覆盖用户副本安装、CLI 启动、插件导入、备份、回滚和失败恢复。Linux 图形界面与模型任务未全面验收，不宣称所有发行版完整兼容。
 
-感谢 [SimonQvQ](https://github.com/SimonQvQ) 的 Linux 支持与 CachyOS 验证。详细边界见 [维护记录](https://github.com/atompilot/dsh-purge/blob/master/docs/maintenance-pr-42.md)。
+感谢 [SimonQvQ](https://github.com/SimonQvQ) 的 Linux 支持与 CachyOS 验证。详细边界见 [维护记录](https://github.com/kingcharleslzy-ai/dsh-purge/blob/master/docs/maintenance-pr-42.md)。
 
 ---
 
@@ -1551,7 +1769,7 @@ npm test   含 test/refusal-retry：命中/不命中、恰好重试一次、正�
 - 增加 macOS/Windows 真实 Electron 归档与 HTTP 接口回归，继续运行三平台安装及打包检查。
 
 这次确认的是可复现的路径诊断缺陷。报告者的具体 DSH 版本和剩余红项仍需其诊断信息确认。
-详见 [维护说明](https://github.com/atompilot/dsh-purge/blob/master/docs/maintenance-issue-40.md)。
+详见 [维护说明](https://github.com/kingcharleslzy-ai/dsh-purge/blob/master/docs/maintenance-issue-40.md)。
 
 ---
 
@@ -1949,7 +2167,7 @@ Windows 交接与设置兼容修复；实机结果与边界见 [1.6.9 验收记�
 # 1.6.7
 
 - 修复 macOS 临时目录路径别名导致独立 bootstrap 入口静默跳过的问题；使用真实文件路径判断入口，并加入 symlink 启动回归。
-- 修复 [issue #7](https://github.com/atompilot/dsh-purge/issues/7) 的独立安装恢复路径：公开镜像缺少 `@dsh-ops/bash-win32-x64` 指定版本元数据时，验证 npm 官方元数据后只对该 scope 重试一次。保留全部 pnpm 校验，不改变全局源、不切换私有源、不重试真实完整性/信任/发布时间错误。
+- 修复 [issue #7](https://github.com/kingcharleslzy-ai/dsh-purge/issues/7) 的独立安装恢复路径：公开镜像缺少 `@dsh-ops/bash-win32-x64` 指定版本元数据时，验证 npm 官方元数据后只对该 scope 重试一次。保留全部 pnpm 校验，不改变全局源、不切换私有源、不重试真实完整性/信任/发布时间错误。
 - 新增 Windows PowerShell 5.1 / 7 安装入口，自动定位唯一 Desktop（可显式指定），使用应用运行时，不要求全局 Node/pnpm；参数、空格/中文路径、失败退出与进程环境恢复纳入测试。
 - macOS / Windows 共用下载、大小边界、SHA256、包身份核对与备份迁移；修复校验清单含稳定别名但未下载该别名时的误报。
 - 同步 README、中文副本、英文指南、AGENTS 与维护说明；明确市场首次安装由 DSH 执行，需选择 npm 官方源或使用独立安装器，不声称插件能接管加载前的宿主流程。
@@ -1974,12 +2192,12 @@ Windows 交接与设置兼容修复；实机结果与边界见 [1.6.9 验收记�
 
 ## 修复 issue #5：Electron ASAR 双向误判
 
-感谢 [@OGHong](https://github.com/OGHong) 在 [issue #5](https://github.com/atompilot/dsh-purge/issues/5) 中提供复现与最小修复。宿主归档检查改用已有 `diskFs()`，覆盖直接调用及完整 selfCheck 入口；归档存在、缺失及权限错误分别如实显示，不通过忽略异常强行标绿，也不改全局 `process.noAsar`。
+感谢 [@OGHong](https://github.com/OGHong) 在 [issue #5](https://github.com/kingcharleslzy-ai/dsh-purge/issues/5) 中提供复现与最小修复。宿主归档检查改用已有 `diskFs()`，覆盖直接调用及完整 selfCheck 入口；归档存在、缺失及权限错误分别如实显示，不通过忽略异常强行标绿，也不改全局 `process.noAsar`。
 
 ## 市场与安装包
 
 - 新增官方 format-1 市场索引，固定完整 Git 提交，仅展示已发布正式版本；发布成功后通过 GitHub Pages 自动部署。
-- 添加源地址：**https://atompilot.github.io/dsh-purge/index.json**。启用 DSH 实验性的「自定义插件市场」后，在发现页添加。
+- 添加源地址：**https://kingcharleslzy-ai.github.io/dsh-purge/index.json**。启用 DSH 实验性的「自定义插件市场」后，在发现页添加。
 - 兼容范围按已验证的 0.2.1 rc.1/rc.2 保守标注；第三方社区目录收录需另外审核，不冒充官方背书。
 - 附件包含版本安装包、固定名称 `dsh-purge-community.tgz` 和 SHA256SUMS.txt；固定名称方便社区目录跟随最新正式版本。
 
@@ -1989,4 +2207,4 @@ Windows 交接与设置兼容修复；实机结果与边界见 [1.6.9 验收记�
 
 本版不改宿主补丁表、提示词或现有权限选择。现有用户需手动安装/更新本版并重启一次，新的更新设置才会出现；本次发布不会自动安装到维护者或其他用户的机器。
 
-[1.6.4 发布记录](https://github.com/atompilot/dsh-purge/releases/tag/v1.6.4) · [更新设置说明](https://github.com/atompilot/dsh-purge/blob/v1.6.5/docs/AUTO-UPDATE.md)
+[1.6.4 发布记录](https://github.com/kingcharleslzy-ai/dsh-purge/releases/tag/v1.6.4) · [更新设置说明](https://github.com/kingcharleslzy-ai/dsh-purge/blob/v1.6.5/docs/AUTO-UPDATE.md)

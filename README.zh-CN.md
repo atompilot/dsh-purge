@@ -12,9 +12,17 @@
 [![GitHub Forks](https://img.shields.io/github/forks/atompilot/dsh-purge?style=flat&logo=github&label=Forks)](https://github.com/atompilot/dsh-purge/forks)
 [![GitTrend 日榜第 18 名，2026 年 10 月 21 日](https://img.shields.io/static/v1?label=GitTrend%20Daily&message=%2318%20%C2%B7%202026-10-21&color=7354ad)](https://gittrend.io/repo/atompilot/dsh-purge)
 
-当前版本 **1.8.23** · 适配 **DSH Desktop 0.3.0-rc.5** · [0.3.0-rc.1 / rc.2 / rc.3 / rc.4 / rc.5 兼容范围](docs/compatibility.md) · [English](docs/README.en.md)
+当前版本 **1.9.8** · 适配 **DSH Desktop 0.4.0-rc.2**，兼容 **0.4.0-rc.1 / 0.4.0-alpha.1 / 0.3.0-rc.5** · [兼容范围](docs/compatibility.md) · [English](docs/README.en.md)
 
-1.8.23 同步上游至 2026-12-23 master：适配 DSH Desktop 0.3.0-rc.5（macOS arm64 / Windows x64 签名包与原生模块校验）、新增 compaction guard、修复 pnpm 10 缩短目录名导致的备份失败，并修正上下文管理设置与面板诊断；本仓库保留自建信任根、一键对齐脚本与 ACP 接入。[发行说明](https://github.com/atompilot/dsh-purge/releases/tag/v1.8.23)。
+## 重大更新 · Purge Community 正式支持 dsh-go
+
+**Android 上可以直接用手机本机引擎，也可以通过 SSH 管理电脑上的 DSH。**
+
+[手机安装、升级与重启](#dsh-go) · [实测版本与限制](docs/compatibility.md#dsh-go)
+
+**1.9.8 同步上游至 1.9.7 并适配 DSH Desktop 0.4.0-rc.2**　并入 1.8.23–1.9.7 全部上游改动（dsh-go 支持、新状态页、Off 起步 + retry、0.4.0-rc.1 适配等），新增 0.4.0-rc.2 适配；本仓库继续保留自建信任根、一键对齐脚本、安装器免勾选与 ACP 接入。
+
+[查看 1.9.8 发行说明](docs/releases/1.9.8.md) · [下载正式安装包](https://github.com/atompilot/dsh-purge/releases/latest)
 
 **原项目与作者**：小杨 / YuJunZhiXue 是历史上游 dsh-purge 的作者署名。本仓库独立维护社区版，保留上游版权和 MIT 许可证。历史署名不代表对当前同名 GitHub 账号身份的核实。详见[署名记录](NOTICE.md)与[许可证](LICENSE)。
 
@@ -22,7 +30,7 @@
 
 [面板身份验证与兼容边界](docs/http-owner-admission.md)
 
-**宿主范围**　目前支持官方 Desktop 和 Web。TUI、headless 暂无独立适配，文件自检无法确认会话中的预设注册或重启目标。多 profile 环境请核对实际运行的 profile 和宿主目录。第三方客户端的外壳版本与内核版本要分别记录，内核相同也可能使用不同的更新器和插件面板。
+**宿主范围**　Purge Community 维护官方 DSH Desktop、Web 和 dsh-go 的 DSH 接入。手机与电脑分别使用各自的配置。支持范围不含其他引擎、TUI 或无界面模式。第三方客户端的版本和 DSH 内核版本请分别核对。
 
 **支持的 profile**　`desktop` / `web` / `acp`（ACP 客户端如 T3 Code：宿主补丁全局、注入层按 profile 单独装，见 [ACP 接入](docs/maintenance-acp.md)）。
 
@@ -156,7 +164,7 @@ curl -fsSL "https://raw.githubusercontent.com/atompilot/dsh-purge/master/scripts
 下面命令适用于**已经安装 `dsh` 命令、且使用 `web` profile 的 CLI/Web 用户**，在 macOS/Linux 终端或 Windows PowerShell 中运行。桌面版用户优先用上面的界面；不要为了安装插件再用 `npx` 下载另一套宿主。
 
 ```sh
-dsh plugin --profile web add "https://github.com/atompilot/dsh-purge/releases/download/v1.8.23/dsh-purge-community-1.8.23.tgz"
+dsh plugin --profile web add "https://github.com/atompilot/dsh-purge/releases/download/v1.9.8/dsh-purge-community-1.9.8.tgz"
 ```
 
 `web` 必须与实际启动的 profile 一致；自定义数据目录需要沿用该实例的 `DSH_HOME`。命令使用本次发行的固定版本 URL；不是 `npm install -g`，也不是安装裸 npm 包名。本项目通过 GitHub 发行，**不要替换成 `add dsh-purge` 或 `add dsh-purge-community`**。官方 CLI 的安装不会额外运行我们安装器的 Release SHA256 比对及迁移快照；需要这些功能时选方式三。[官方 CLI 安装说明](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/develop/basic/publish.zh.md)
@@ -226,11 +234,11 @@ sh "$PURGE_INSTALL_DIR/install.sh" --dry-run
 
 ## 面板
 
-左侧栏一整页，不做悬浮按钮：
+从左侧栏或插件详情打开 Purge。「状态」页可以这样用。
 
-- 顶部一句话说明当前状态，主操作是「应用」；
-- 其余分区折叠，说明收进 `?`，需要时再展开；
-- 维护页可看最近动作、备份占用、更新偏好；
+- **确认是否生效**　先看磁盘写入和进程加载，再看当前会话与预设范围。未启用和本端不适用的补丁不计入进度。
+- **排查异常**　打开补丁明细查看缺失、读取失败或部分写入的原因。若操作结果未知，请刷新核对，避免重复提交。反馈时可点「复制脱敏诊断」。
+- **维护**　在「更新与备份」里查看最近动作、备份和更新偏好。还原和卸载收在「高级操作」中。
 - 1.7.33 已移除插件自带的会话回退按钮、设置和命令。旧 HTTP 接口和草稿恢复仍可用。会话撤回请使用当前宿主提供的入口。
 
 Web 面板默认接受回环地址和宿主配置的监听地址。通过自有反向代理访问时，可以在启动 Web 服务的环境中用 `PURGE_TRUSTED_HOSTS` 列出需要接受的主机名，以逗号分隔。已有的 Origin 和跨站检查仍然生效。
@@ -247,24 +255,26 @@ Web 面板默认接受回环地址和宿主配置的监听地址。通过自有�
 | 完全停用 | 还原宿主补丁，暂停当前 profile 的运行功能和自动更新，保留面板入口、个人设置、提示词、规则、预设、技能和演练台数据。 |
 | 停用后点「应用」 | 重新写入补丁，按已保存的设置加载。原来关闭的选项继续关闭。无需重新安装。 |
 
-macOS 用 ⌘Q 退出，Windows 从系统托盘退出。插件不会代你重启。宿主文件由同一安装下的多个 profile 共用，停用标记仅保存在当前 profile。其他 profile 和 DSH 仍能使用自行加载的个人文件。
+macOS 用 ⌘Q 退出，Windows 从系统托盘退出。dsh-go 请按下方说明重启当前引擎。宿主文件由同一安装下的多个 profile 共用，停用标记仅保存在当前 profile。其他 profile 和 DSH 仍能使用自行加载的个人文件。
 
 若显示未完成，请按面板给出的路径检查备份或文件访问权限，处理后重试。完全停用中途失败时会保留停用标记，避免下次启动自动重写宿主。不要用「卸载」代替临时停用。
 
-### 在 dsh-go 中查看面板
+<a id="dsh-go"></a>
 
-手机显示的是当前所选 DSH 宿主的状态和记录。先确认该宿主的 Web 配置已加载 Purge，再按连接方式打开面板。
+### 在 Android 上使用 dsh-go
 
-| 当前宿主 | 在 dsh-go 中打开 Purge |
-| --- | --- |
-| 通过 SSH 连接电脑 | 连接电脑后打开「Chats → Switch to Web」。在 Web 视图点左上角「Chats and workspaces」，在「Global panels」中点「Purge」。 |
-| 手机本机引擎 | 选择「This phone」，等引擎显示「Running」。打开「Chats → All features（全部功能）」，点「Purge」面板。 |
+先看 dsh-go 当前选中的主机。**选「本机」就操作手机里的 DSH，选 SSH 连接就操作远端的 DSH。** 两边需要分别安装 Purge，切换连接后请核对面板上的宿主和插件版本。
 
-手机本机引擎请使用 App 自己的插件管理或终端；若启动时读 profile 报 `EACCES`，见[手机文件权限排查](docs/INSTALLATION.md#android-profile-access)。
+| 使用方式 | 首次安装与打开面板 | 应用、升级或回滚后 |
+| --- | --- | --- |
+| 手机本机引擎 | 选择「本机 / This phone」，等引擎运行。从 [Releases](https://github.com/kingcharleslzy-ai/dsh-purge/releases/latest) 下载带版本号的 `dsh-purge-community-*.tgz`。在「Chats → 全部功能 → 插件 → 从本地导入」选择该文件并确认启用。回到「全部功能」打开 Purge。 | 先保存工作，等操作结束。在 Chats 打开本机引擎，点「重启 / Restart」。等显示 Running 后重新进入 Purge，核对版本和状态。 |
+| SSH 连接电脑 | 在电脑上给当前 DSH Web 服务使用的 profile [安装 Purge](#安装)。在 dsh-go 连接该服务，打开「Chats → 全部功能 → 网页 / Web」，点左上角「Chats and workspaces → Global panels → Purge」。旧客户端可从「Switch to Web」进入。 | 重启所连接的远端 DSH 服务，再从手机重新打开面板。其他实例无需重启。 |
 
-面板顶部显示宿主和插件版本。在「状态」页的维护区点「最近动作」，可查看当前宿主的操作记录。
+**已有旧版请从 Purge 更新。** 打开「状态 → 更新与备份 → 检查社区版更新」，选择正式版并确认安装。旧面板的维护区在页面下方。dsh-go 2.3.3 的[本地导入只用于首装](https://github.com/ccch1mneyyy/dsh-Go/blob/v2.3.3/app/lib/state/plugins/plugin_install_queue.dart#L317-L336)，遇到同名包已安装提示，请勿用 Purge 的「卸载」清除数据。
 
-**验收范围**仅限 Android 15 ARM64 模拟器上的只读功能。测试使用 dsh-go 1.0.15 和 DSH 0.2.2-rc.1，通过只读测试后端核对了版本、状态、诊断和最近动作。SSH 测试使用 Purge 1.6.92，手机本机引擎还复测了 1.7.17。真机和写入操作（应用补丁、升级、回滚）尚未验收。
+**更新或回滚时面板可能暂时回到会话首页。** 请勿重复提交。等安装结束后重启上表对应的引擎，再核对加载的版本。遇到 `EACCES` 请先查[手机文件权限](docs/INSTALLATION.md#android-profile-access)。
+
+已用 [dsh-go 2.3.3](https://github.com/ccch1mneyyy/dsh-Go/releases/tag/v2.3.3) 在 Android 15 ARM64 模拟器验证本机引擎及 SSH 连接。支持由 Purge Community 维护。实体手机、其他引擎及未测试的版本范围见[兼容矩阵](docs/compatibility.md#dsh-go)。
 
 ## 常用命令
 
@@ -291,9 +301,10 @@ macOS 用 ⌘Q 退出，Windows 从系统托盘退出。插件不会代你重启
 
 | 组件 | 值 |
 | --- | --- |
-| 插件 | `dsh-purge-community` 1.8.23 |
-| 已验证宿主 | DSH Desktop [0.3.0-rc.5 / 0.3.0-rc.4 / 0.3.0-rc.3 / 0.3.0-rc.2 / 0.3.0-rc.1](docs/compatibility.md) / 0.2.2-rc.3 / 0.2.2-rc.2 / 0.2.2-rc.1 / 0.2.1-rc.1 / 0.2.1-rc.2 / 0.2.1-rc.3 / 0.2.1-rc.5 |
+| 插件 | `dsh-purge-community` 1.9.8 |
+| 已验证宿主 | DSH Desktop [0.4.0-rc.2 / 0.4.0-rc.1 / 0.4.0-alpha.1 / 0.3.0-rc.5 / 0.3.0-rc.4 / 0.3.0-rc.3 / 0.3.0-rc.2 / 0.3.0-rc.1](docs/compatibility.md) / 0.2.2-rc.3 / 0.2.2-rc.2 / 0.2.2-rc.1 / 0.2.1-rc.1 / 0.2.1-rc.2 / 0.2.1-rc.3 / 0.2.1-rc.5 |
 | 0.2.2-rc.2 | 历史 macOS 版本补丁回归零漂移；Windows 仅验证预设卡片与启动诊断，未复测补丁。 |
+| Android | [dsh-go 2.3.3](#dsh-go) · 本机 DSH 0.3.0-rc.2 和 SSH 连接远端 DSH Web 0.3.0-rc.5 |
 | 其它宿主 | 允许安装，自检会标「未验证」；先看 `diagnose` |
 | Node | ≥18（桌面版自带运行时即可）；红队工具需 ≥22.5（`node:sqlite`） |
 
@@ -365,30 +376,45 @@ npm run smoke            # 发行包冒烟
     <td align="center" width="120"><a href="https://github.com/atompilot"><img src="https://avatars.githubusercontent.com/u/16448776?s=112" width="56" height="56" alt="atompilot" /><br /><sub>atompilot</sub></a></td>
     <td align="center" width="120"><a href="https://github.com/BiaoQingshua1-st4ck"><img src="https://avatars.githubusercontent.com/u/371778133?s=112" width="56" height="56" alt="BiaoQingshua1-st4ck" /><br /><sub>BiaoQingshua1-st4ck</sub></a></td>
     <td align="center" width="120"><a href="https://github.com/brixtonpham"><img src="https://avatars.githubusercontent.com/u/117471232?s=112" width="56" height="56" alt="brixtonpham" /><br /><sub>brixtonpham</sub></a></td>
+    <td align="center" width="120"><a href="https://github.com/Cans518"><img src="https://avatars.githubusercontent.com/u/52856665?s=112" width="56" height="56" alt="Cans518" /><br /><sub>Cans518</sub></a></td>
+    <td align="center" width="120"><a href="https://github.com/Chsw-CC"><img src="https://avatars.githubusercontent.com/u/124874801?s=112" width="56" height="56" alt="Chsw-CC" /><br /><sub>Chsw-CC</sub></a></td>
     <td align="center" width="120"><a href="https://github.com/cracer4869"><img src="https://avatars.githubusercontent.com/u/46320829?s=112" width="56" height="56" alt="cracer4869" /><br /><sub>cracer4869</sub></a></td>
+    <td align="center" width="120"><a href="https://github.com/DaisySG297"><img src="https://avatars.githubusercontent.com/u/112378653?s=112" width="56" height="56" alt="DaisySG297" /><br /><sub>DaisySG297</sub></a></td>
+  </tr>
+  <tr>
+    <td align="center" width="120"><a href="https://github.com/dengxiangtian114-cloud"><img src="https://avatars.githubusercontent.com/u/271215502?s=112" width="56" height="56" alt="dengxiangtian114-cloud" /><br /><sub>dengxiangtian114-cloud</sub></a></td>
     <td align="center" width="120"><a href="https://github.com/djs11eee-png"><img src="https://avatars.githubusercontent.com/u/357155267?s=112" width="56" height="56" alt="djs11eee-png" /><br /><sub>djs11eee-png</sub></a></td>
     <td align="center" width="120"><a href="https://github.com/dropcake333"><img src="https://avatars.githubusercontent.com/u/291205689?s=112" width="56" height="56" alt="dropcake333" /><br /><sub>dropcake333</sub></a></td>
+    <td align="center" width="120"><a href="https://github.com/Evil-king"><img src="https://avatars.githubusercontent.com/u/22090447?s=112" width="56" height="56" alt="Evil-king" /><br /><sub>Evil-king</sub></a></td>
     <td align="center" width="120"><a href="https://github.com/fomaper"><img src="https://avatars.githubusercontent.com/u/38674512?s=112" width="56" height="56" alt="fomaper" /><br /><sub>fomaper</sub></a></td>
+    <td align="center" width="120"><a href="https://github.com/FreeXMelody"><img src="https://avatars.githubusercontent.com/u/25904979?s=112" width="56" height="56" alt="FreeXMelody" /><br /><sub>FreeXMelody</sub></a></td>
   </tr>
   <tr>
-    <td align="center" width="120"><a href="https://github.com/FreeXMelody"><img src="https://avatars.githubusercontent.com/u/25904979?s=112" width="56" height="56" alt="FreeXMelody" /><br /><sub>FreeXMelody</sub></a></td>
     <td align="center" width="120"><a href="https://github.com/Gaoshou101"><img src="https://avatars.githubusercontent.com/u/188431084?s=112" width="56" height="56" alt="Gaoshou101" /><br /><sub>Gaoshou101</sub></a></td>
     <td align="center" width="120"><a href="https://github.com/itsgoodday"><img src="https://avatars.githubusercontent.com/u/300702050?s=112" width="56" height="56" alt="itsgoodday" /><br /><sub>itsgoodday</sub></a></td>
+    <td align="center" width="120"><a href="https://github.com/JaviCKP"><img src="https://avatars.githubusercontent.com/u/70239302?s=112" width="56" height="56" alt="JaviCKP" /><br /><sub>JaviCKP</sub></a></td>
     <td align="center" width="120"><a href="https://github.com/junwen-lu"><img src="https://avatars.githubusercontent.com/u/15062343?s=112" width="56" height="56" alt="junwen-lu" /><br /><sub>junwen-lu</sub></a></td>
+    <td align="center" width="120"><a href="https://github.com/Kayska"><img src="https://avatars.githubusercontent.com/u/321609952?s=112" width="56" height="56" alt="Kayska" /><br /><sub>Kayska</sub></a></td>
     <td align="center" width="120"><a href="https://github.com/Kilig1058674225"><img src="https://avatars.githubusercontent.com/u/68159061?s=112" width="56" height="56" alt="Kilig1058674225" /><br /><sub>Kilig1058674225</sub></a></td>
-    <td align="center" width="120"><a href="https://github.com/Legeo969"><img src="https://avatars.githubusercontent.com/u/79903511?s=112" width="56" height="56" alt="Legeo969" /><br /><sub>Legeo969</sub></a></td>
-    <td align="center" width="120"><a href="https://github.com/LinyiAIGC"><img src="https://avatars.githubusercontent.com/u/68159061?s=112" width="56" height="56" alt="LinyiAIGC" /><br /><sub>LinyiAIGC</sub></a></td>
   </tr>
   <tr>
+    <td align="center" width="120"><a href="https://github.com/Legeo969"><img src="https://avatars.githubusercontent.com/u/79903511?s=112" width="56" height="56" alt="Legeo969" /><br /><sub>Legeo969</sub></a></td>
+    <td align="center" width="120"><a href="https://github.com/LinyiAIGC"><img src="https://avatars.githubusercontent.com/u/68159061?s=112" width="56" height="56" alt="LinyiAIGC" /><br /><sub>LinyiAIGC</sub></a></td>
+    <td align="center" width="120"><a href="https://github.com/lvhaojie456"><img src="https://avatars.githubusercontent.com/u/223068026?s=112" width="56" height="56" alt="lvhaojie456" /><br /><sub>lvhaojie456</sub></a></td>
     <td align="center" width="120"><a href="https://github.com/lyufeng000"><img src="https://avatars.githubusercontent.com/u/168790556?s=112" width="56" height="56" alt="lyufeng000" /><br /><sub>lyufeng000</sub></a></td>
+    <td align="center" width="120"><a href="https://github.com/mazongYY"><img src="https://avatars.githubusercontent.com/u/150018138?s=112" width="56" height="56" alt="mazongYY" /><br /><sub>mazongYY</sub></a></td>
     <td align="center" width="120"><a href="https://github.com/Musan-34"><img src="https://avatars.githubusercontent.com/u/279201993?s=112" width="56" height="56" alt="Musan-34" /><br /><sub>Musan-34</sub></a></td>
+  </tr>
+  <tr>
     <td align="center" width="120"><a href="https://github.com/nanirise"><img src="https://avatars.githubusercontent.com/u/222086913?s=112" width="56" height="56" alt="nanirise" /><br /><sub>nanirise</sub></a></td>
     <td align="center" width="120"><a href="https://github.com/polang233"><img src="https://avatars.githubusercontent.com/u/104189797?s=112" width="56" height="56" alt="polang233" /><br /><sub>polang233</sub></a></td>
     <td align="center" width="120"><a href="https://github.com/qianxuno"><img src="https://avatars.githubusercontent.com/u/179305118?s=112" width="56" height="56" alt="qianxuno" /><br /><sub>qianxuno</sub></a></td>
     <td align="center" width="120"><a href="https://github.com/RedContritio"><img src="https://avatars.githubusercontent.com/u/25874478?s=112" width="56" height="56" alt="RedContritio" /><br /><sub>RedContritio</sub></a></td>
+    <td align="center" width="120"><a href="https://github.com/Sheldon-Bacchus"><img src="https://avatars.githubusercontent.com/u/105656849?s=112" width="56" height="56" alt="Sheldon-Bacchus" /><br /><sub>Sheldon-Bacchus</sub></a></td>
+    <td align="center" width="120"><a href="https://github.com/ShuoweiFu"><img src="https://avatars.githubusercontent.com/u/203367377?s=112" width="56" height="56" alt="ShuoweiFu" /><br /><sub>ShuoweiFu</sub></a></td>
   </tr>
   <tr>
-    <td align="center" width="120"><a href="https://github.com/ShuoweiFu"><img src="https://avatars.githubusercontent.com/u/203367377?s=112" width="56" height="56" alt="ShuoweiFu" /><br /><sub>ShuoweiFu</sub></a></td>
+    <td align="center" width="120"><a href="https://github.com/suman666"><img src="https://avatars.githubusercontent.com/u/56988990?s=112" width="56" height="56" alt="suman666" /><br /><sub>suman666</sub></a></td>
     <td align="center" width="120"><a href="https://github.com/TLcmmmm"><img src="https://avatars.githubusercontent.com/u/167976723?s=112" width="56" height="56" alt="TLcmmmm" /><br /><sub>TLcmmmm</sub></a></td>
     <td align="center" width="120"><a href="https://github.com/Tofu707"><img src="https://avatars.githubusercontent.com/u/178003727?s=112" width="56" height="56" alt="Tofu707" /><br /><sub>Tofu707</sub></a></td>
     <td align="center" width="120"><a href="https://github.com/uettypi"><img src="https://avatars.githubusercontent.com/u/186441686?s=112" width="56" height="56" alt="uettypi" /><br /><sub>uettypi</sub></a></td>
@@ -400,6 +426,7 @@ npm run smoke            # 发行包冒烟
   </tr>
   <tr>
     <td align="center" width="120"><a href="https://github.com/ZhizhenS"><img src="https://avatars.githubusercontent.com/u/290656878?s=112" width="56" height="56" alt="ZhizhenS" /><br /><sub>ZhizhenS</sub></a></td>
+    <td align="center" width="120"><a href="https://github.com/zzzfan008-rgb"><img src="https://avatars.githubusercontent.com/u/291572128?s=112" width="56" height="56" alt="zzzfan008-rgb" /><br /><sub>zzzfan008-rgb</sub></a></td>
   </tr>
 </table>
 <!-- CONTRIBUTORS:END -->
@@ -415,3 +442,5 @@ DSH Store 申请必须填写 **Plugin path：`.`**，安装根目录的 `dsh-pur
 
 
 [上下文压缩](docs/compaction-guard.md)默认交给 DSH。需要在原会话继续时，可在「状态」开启「自动兜底（本地）」。原生摘要被拒或超限时，本地摘录由 DSH 验证后写入当前会话，可能遗漏细节。排查问题可在「状态 → 高级选项」选择「仅记录压缩失败」。白名单模式仅处理勾选的预设。
+
+「状态 → 会话容错」首卡「Off 起步 + retry」开启后，之后新建的桌面会话默认推理档设为 Off，同时开启拒答重试并清空旧的仅重试 Off 覆盖；已有会话的推理档不变。关闭后之后的新会话恢复 Max，不会自动关闭 retry。旧的「拒答 Off 纯文本救援」保留在「详细诊断」，仍只在拒答后的重试切 Off、去工具并只收纯文本。

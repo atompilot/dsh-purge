@@ -41,6 +41,91 @@ function ScopeRestart({ result, onClose }) {
   );
 }
 
+function LiangShenControl({ active }) {
+  const [state, setState] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const revision = useRef(0);
+  async function load() {
+    const current = ++revision.current;
+    setNotice("");
+    setState(null);
+    try {
+      const result = await apiJson("/dsh-purge/liangshen");
+      if (current === revision.current) setState(result);
+    } catch (e) {
+      if (current === revision.current) setNotice(e.message);
+    }
+  }
+  useEffect(() => {
+    if (active && !busy) load();
+    return () => {
+      ++revision.current;
+    };
+  }, [active]);
+  async function toggle() {
+    if (!state || state.blocked || busy) return;
+    ++revision.current;
+    setBusy(true);
+    setNotice("");
+    try {
+      const next = await apiJson("/dsh-purge/liangshen", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ enabled: !state.installed }),
+      });
+      setState(next);
+      setNotice(
+        next.restartRequired ? "请在任务结束后完整退出并重新打开 DSH。" : "",
+      );
+    } catch (e) {
+      setState(null);
+      setNotice(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (!state && !notice) return null;
+  const label = !state
+    ? "读取失败"
+    : state.state === "unmanaged"
+      ? "未由 Purge 管理"
+      : state.errorDetail
+        ? "加载异常"
+        : state.state === "enabled"
+          ? "已启用（独立预设）"
+          : state.state === "enabled-restart-pending"
+            ? "已安装，待完整重开"
+            : state.state === "disabled-restart-pending"
+              ? "当前进程仍加载同名预设"
+              : "未启用";
+  return h(
+    "div",
+    { className: "dshpp-scope-info", style: { marginTop: "16px" } },
+    h("strong", null, "梁神模式（实验，独立外部预设）"),
+    h(
+      "p",
+      null,
+      "固定版本 0.4.35 · Apache-2.0。只安装为独立预设，可在新会话下拉主动选择；不设为默认、不改推理档/提示词，也不影响已有对话与标准模式。",
+    ),
+    h(
+      "p",
+      { role: "status" },
+      "状态：" + label + (state?.restartRequired ? " · 需要完整退出重开" : ""),
+    ),
+    state?.errorDetail && h("p", { role: "alert" }, state.errorDetail),
+    state?.blocked && h("p", { role: "status" }, state.blocked),
+    !state || state.blocked
+      ? h(Btn, { tiny: true, disabled: busy, onClick: load }, "重新检查")
+      : h(
+          Btn,
+          { tiny: true, disabled: busy, onClick: toggle },
+          busy ? "处理中…" : state.installed ? "停用梁神模式" : "启用梁神模式",
+        ),
+    notice && h("p", { className: "dshpp-scope-muted" }, notice),
+  );
+}
+
 export function PresetSettings({ active, onStatus }) {
   const t = useT();
   const modes = modesFor(t);
@@ -145,10 +230,31 @@ export function PresetSettings({ active, onStatus }) {
   }
   function change(values) {
     setDraft({ ...draft, ...values });
-    setNotice(null);
+    if (!notice?.error) setNotice(null);
   }
   const roster = saved?.presets || [];
+  const isInternalPreset = (row) =>
+    /-child-|:child:/.test(String(row.id || ""));
+  const primaryCount = roster.filter((row) => !isInternalPreset(row)).length;
   const idOf = (row) => (allow ? row.id : row.id.toLowerCase());
+  const internalCount = roster.length - primaryCount;
+  const checkedRows = showList
+    ? roster.filter((row) => selected.includes(idOf(row)) && !row.broken)
+    : [];
+  const checkedInternal = checkedRows.filter(isInternalPreset).length;
+  const counts = (primary, internal) =>
+    (showList
+      ? (allow ? t("scope.selected") : t("scope.excluded")) +
+        primary +
+        " / " +
+        primaryCount
+      : t("scope.total", { n: primaryCount })) +
+    (internalCount
+      ? " · " +
+        t("scope.internalCount", {
+          n: showList ? internal + " / " + internalCount : internalCount,
+        })
+      : "");
   const available = new Set(roster.map(idOf));
   const missing = (showList ? selected : [])
     .filter((id) => !available.has(id))
@@ -169,8 +275,6 @@ export function PresetSettings({ active, onStatus }) {
       h(
         "div",
         { className: "dshpp-scope-actions" },
-        dirty &&
-          h("span", { className: "dshpp-scope-muted" }, t("scope.unsaved")),
         h(Btn, { disabled: busy, onClick: refresh }, t("scope.refresh")),
         h(
           Btn,
@@ -190,14 +294,21 @@ export function PresetSettings({ active, onStatus }) {
     restart &&
       active &&
       h(ScopeRestart, { result: restart, onClose: () => setRestart(null) }),
-    notice &&
+    notice?.error &&
+      h("div", { role: "alert", className: "dshpp-warn" }, notice.text),
+    saved &&
       h(
         "div",
         {
-          role: notice.error ? "alert" : "status",
-          className: notice.error ? "dshpp-warn" : "dshpp-scope-ok",
+          role: "status",
+          className: "dshpp-scope-feedback dshpp-scope-muted",
+          "data-size": t("scope.waiting"),
         },
-        notice.text,
+        h(
+          "span",
+          { className: notice && !notice.error ? "dshpp-scope-ok" : undefined },
+          dirty ? t("scope.unsaved") : !notice?.error && notice?.text,
+        ),
       ),
     !saved && busy && h("p", { role: "status" }, t("scope.loading")),
     saved &&
@@ -244,8 +355,11 @@ export function PresetSettings({ active, onStatus }) {
             h("p", null, t("scope.logs")),
             saved.restart_required &&
               h("p", { role: "status" }, t("scope.disk")),
-            !dirty &&
-              h(Btn, { tiny: true, onClick: onStatus }, t("scope.status")),
+            h(
+              Btn,
+              { tiny: true, disabled: dirty || busy, onClick: onStatus },
+              t("scope.status"),
+            ),
           ),
         h(
           "div",
@@ -253,15 +367,15 @@ export function PresetSettings({ active, onStatus }) {
           h("strong", null, t("scope.agents")),
           h(
             "span",
-            { className: "dshpp-scope-muted" },
-            showList
-              ? (allow ? t("scope.selected") : t("scope.excluded")) +
-                  roster.filter(
-                    (row) => selected.includes(idOf(row)) && !row.broken,
-                  ).length +
-                  " / " +
-                  roster.length
-              : t("scope.total", { n: roster.length }),
+            {
+              className: "dshpp-scope-counts dshpp-scope-muted",
+              "data-size": counts(primaryCount, internalCount),
+            },
+            h(
+              "span",
+              null,
+              counts(checkedRows.length - checkedInternal, checkedInternal),
+            ),
           ),
           h("input", {
             type: "search",
@@ -314,6 +428,8 @@ export function PresetSettings({ active, onStatus }) {
               ),
               row.isDefault &&
                 h("span", { className: "dshpp-chip" }, t("scope.default")),
+              isInternalPreset(row) &&
+                h("span", { className: "dshpp-chip" }, t("scope.internal")),
               row.broken &&
                 h("span", { className: "dshpp-scope-muted" }, row.broken),
             );
@@ -326,12 +442,15 @@ export function PresetSettings({ active, onStatus }) {
             ),
         ),
         showList &&
-          !selected.length &&
           h(
             "p",
-            { className: "dshpp-scope-muted" },
+            {
+              className: "dshpp-scope-muted",
+              style: { visibility: selected.length ? "hidden" : "visible" },
+            },
             allow ? t("scope.noneAllowed") : t("scope.noneExcluded"),
           ),
+        h(LiangShenControl, { active }),
       ),
   );
 }
