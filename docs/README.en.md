@@ -11,7 +11,7 @@ A self-hosted add-on for DeepSeek Harness: prompt and configuration management �
 [![GitHub Forks](https://img.shields.io/github/forks/atompilot/dsh-purge?style=flat&logo=github&label=Forks)](https://github.com/atompilot/dsh-purge/forks)
 [![GitTrend daily rank 18 on October 21, 2026](https://img.shields.io/static/v1?label=GitTrend%20Daily&message=%2318%20%C2%B7%202026-10-21&color=7354ad)](https://gittrend.io/repo/atompilot/dsh-purge)
 
-Current version 1.9.8 · supports **DSH Desktop 0.4.0-rc.2 / 0.4.0-rc.1 / 0.4.0-alpha.1 / 0.3.0-rc.5** · [Compatibility](compatibility.md)
+Current version 1.9.9 · supports **DSH Desktop 0.4.0-rc.2 / 0.4.0-rc.1 / 0.4.0-alpha.1 / 0.3.0-rc.5** · [Compatibility](compatibility.md)
 
 ## Major update · Purge Community now supports dsh-go
 
@@ -19,7 +19,7 @@ Current version 1.9.8 · supports **DSH Desktop 0.4.0-rc.2 / 0.4.0-rc.1 / 0.4.0-
 
 [Set up dsh-go](#dsh-go) · [Tested versions and limits](compatibility.md#dsh-go)
 
-**New in 1.9.8** · Syncs upstream through 1.9.7 (dsh-go support, the new status page, Off-start + retry, 0.4.0-rc.1 compatibility) and adds DSH Desktop 0.4.0-rc.2 compatibility, while keeping this fork's self-hosted trust root, align/quickstart scripts, installer welcome-ack and ACP profile support. [Release notes](releases/1.9.8.md) · [Downloads](https://github.com/atompilot/dsh-purge/releases/latest)
+**New in 1.9.9** · Completes DSH Desktop 0.4.0-rc.2 compatibility on Windows x64 (stable): registers the win-x64 ASAR header and its three signed native module digests, verified on a real Windows 11 desktop (install, apply, restart). Everything else matches 1.9.8: upstream v1.9.7 sync, macOS arm64 rc.2 support, self-hosted trust root, align/quickstart scripts, installer welcome-ack and ACP profile support. [Release notes](releases/1.9.9.md) · [Downloads](https://github.com/atompilot/dsh-purge/releases/latest)
 
 **Original project and author:** independently maintained from [dsh-purge by 小杨 / YuJunZhiXue](https://github.com/YuJunZhiXue/dsh-purge). The original repository is available again. Original attribution, copyright and the MIT license are retained; this community distribution is not an official upstream release.
 
@@ -126,7 +126,7 @@ Leave the npm registry at its working value. If pnpm requests `github.com/…/ya
 - CLI/Web users who already have `dsh` on PATH and use the `web` profile can use the official command below. Desktop users should not download another npx host to install into their existing desktop profile.
 
 ```sh
-dsh plugin --profile web add "https://github.com/atompilot/dsh-purge/releases/download/v1.9.8/dsh-purge-community-1.9.8.tgz"
+dsh plugin --profile web add "https://github.com/atompilot/dsh-purge/releases/download/v1.9.9/dsh-purge-community-1.9.9.tgz"
 ```
 
 Use the actual instance's profile and `DSH_HOME`. This project distributes via GitHub; do not substitute bare npm package names. The official command does not run our extra Release SHA256 check, migration snapshot or rollback wrapper.
@@ -167,7 +167,7 @@ Purge Community maintains this integration. Testing used [dsh-go 2.3.3](https://
 
 On the development branch, the Purge composer undo button, setting, and slash command are retired. Legacy HTTP calls, draft restoration and existing conversation history remain supported. Use the undo entry supplied by your host or a separate plugin when available.
 
-Version 1.9.8 syncs upstream through 1.9.7 and qualifies DSH Desktop 0.4.0-rc.2. This repository keeps its self-hosted trust root, align/quickstart scripts and ACP support. If the plugin version changed but the host files are already up to date, use Apply once to refresh the version record. A pending restart stays visible until the host restarts. [Release notes](releases/1.9.8.md).
+Version 1.9.9 completes DSH Desktop 0.4.0-rc.2 compatibility on Windows x64 stable and keeps the upstream v1.9.7 sync, macOS arm64 rc.2 support, self-hosted trust root, align/quickstart scripts and ACP support. If the plugin version changed but the host files are already up to date, use Apply once to refresh the version record. A pending restart stays visible until the host restarts. [Release notes](releases/1.9.9.md).
 
 Two separate preferences (check / install), default check-only every six hours. Installing never restarts the app — you decide when to reopen it.
 
@@ -175,7 +175,7 @@ Two separate preferences (check / install), default check-only every six hours. 
 
 Historical macOS tests on 0.2.2-rc.2 found no patch drift. Windows coverage for that version was limited to preset cards and startup diagnostics. The built-in rewind button has been retired.
 
-Plugin `dsh-purge-community` 1.9.8 · verified on DSH Desktop [0.4.0-rc.2 / 0.4.0-rc.1 / 0.4.0-alpha.1 / 0.3.0-rc.5 / 0.3.0-rc.4 / 0.3.0-rc.3 / 0.3.0-rc.2 / 0.3.0-rc.1](compatibility.md) / 0.2.2-rc.3 / 0.2.2-rc.2 / 0.2.2-rc.1 / 0.2.1-rc.1 / rc.2 / rc.3 / rc.5 · Node ≥ 18.
+Plugin `dsh-purge-community` 1.9.9 · verified on DSH Desktop [0.4.0-rc.2 / 0.4.0-rc.1 / 0.4.0-alpha.1 / 0.3.0-rc.5 / 0.3.0-rc.4 / 0.3.0-rc.3 / 0.3.0-rc.2 / 0.3.0-rc.1](compatibility.md) / 0.2.2-rc.3 / 0.2.2-rc.2 / 0.2.2-rc.1 / 0.2.1-rc.1 / rc.2 / rc.3 / rc.5 · Node ≥ 18.
 
 
 Profiles: `desktop`, `web`, `acp`. An ACP client (T3 Code and friends) runs its own profile: the host patches are inherited from the same `Resources/app` tree, but the prompt injection must be installed into that profile. Setup and the post-update checklist: [ACP clients](maintenance-acp.md).
