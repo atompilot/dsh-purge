@@ -22,6 +22,10 @@ function applyConfig(cfg, setters) {
   const sessions = listText(cfg.excludeSessions);
   setters.setEnabled(cfg.enabled !== false);
   setters.setSessionsText(sessions);
+  setters.setRoutes({
+    excludeProviders: listText(cfg.excludeProviders),
+    excludeModels: listText(cfg.excludeModels),
+  });
   setters.setLayered(!!cfg.layers);
   setters.setLayers(
     cfg.layers
@@ -48,6 +52,7 @@ export function InjectSettings() {
   const [notice, setNotice] = useState({ kind: "idle", text: "" });
   const [enabled, setEnabled] = useState(false);
   const [sessionsText, setSessionsText] = useState("");
+  const [routes, setRoutes] = useState({});
   const [layers, setLayers] = useState({
     main: true,
     boost: true,
@@ -57,10 +62,12 @@ export function InjectSettings() {
   const [attempt, setAttempt] = useState(0);
   // 记录上次成功写入的列表值，避免失焦时无变化也触发 Loader 协调。
   const lastSavedSessions = useRef("");
+  const revision = useRef();
 
   const setters = {
     setEnabled,
     setSessionsText,
+    setRoutes,
     setLayers,
     setLayered,
     lastSavedSessions,
@@ -90,6 +97,7 @@ export function InjectSettings() {
   function verifiedConfig(result) {
     if (result?.ok !== true || typeof result.config?.enabled !== "boolean")
       throw new Error(result?.error || t("inject.invalid"));
+    revision.current = result.config.revision;
     return result.config;
   }
 
@@ -100,9 +108,17 @@ export function InjectSettings() {
       const d = await apiJson("/dsh-purge/inject-config", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(patch),
+        body: JSON.stringify({ ...patch, expectedRevision: revision.current }),
       });
-      applyConfig(verifiedConfig(d), setters);
+      const confirmed = verifiedConfig(d);
+      for (const field of ["excludeProviders", "excludeModels"]) {
+        if (
+          patch[field] &&
+          listText(confirmed[field]) !== listText([...new Set(patch[field])])
+        )
+          throw new Error(t("inject.invalid"));
+      }
+      applyConfig(confirmed, setters);
       setNotice({ kind: "ok", text: t("inject.saved") });
     } catch (e) {
       const msg = String(e && e.message ? e.message : e);
@@ -190,11 +206,7 @@ export function InjectSettings() {
       ),
     ),
 
-    h(
-      "p",
-      { className: "dshpp-hint" },
-      "要按 Agent 选择生效范围，请前往「预设」页。",
-    ),
+    h("p", { className: "dshpp-hint" }, t("page.selectScope")),
     h("h4", { style: { margin: "14px 0 6px" } }, t("inject.sessions")),
     h(
       "p",
@@ -214,5 +226,25 @@ export function InjectSettings() {
           save({ excludeSessions: next });
       },
     }),
+    h("h4", { style: { margin: "14px 0 6px" } }, t("inject.routes")),
+    h("p", { className: "dshpp-hint" }, t("inject.routesHint")),
+    ...Object.entries(routes).map(([field, value]) =>
+      h(
+        "label",
+        { key: field },
+        t("inject." + field),
+        h("textarea", {
+          key: JSON.stringify([field, value]),
+          rows: 2,
+          className: "dshpp-textarea",
+          disabled,
+          defaultValue: value,
+          onBlur: (event) => {
+            const next = parseList(event.target.value);
+            if (listText(next) !== value) save({ [field]: next });
+          },
+        }),
+      ),
+    ),
   );
 }
