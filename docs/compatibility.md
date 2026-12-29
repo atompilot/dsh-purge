@@ -9,14 +9,14 @@
 
 | 项 | 值 |
 | --- | --- |
-| 插件版本 | `dsh-purge-community` 1.9.8 |
+| 插件版本 | `dsh-purge-community` 1.9.9 |
 | 声明范围 | `dsh.compatibility.dsh = ">=0.2.1-rc.1 <0.4.0-0 \|\| 0.4.0-alpha.1 \|\| 0.4.0-rc.1 \|\| 0.4.0-rc.2"` |
 | profile | `desktop`、`web`、`acp`（`acp` 为 2026-11-25 实测：0.2.2-rc.3 + 插件 1.7.20 + T3 Code，宿主补丁同一棵树、注入层需单独装，见 [ACP 接入](maintenance-acp.md)） |
 | 逐发行状态字段 | `dsh.compatibility.dshReleases` |
 
 | 宿主发行 | 状态 | 依据 / 备注 |
 | --- | --- | --- |
-| 0.4.0-rc.2 | `compatible` | 1.9.8 起支持（本仓库实测）。官方 macOS arm64 stable 签名包：sha512 与 feed 一致、官方签名与公证校验通过；登记 ASAR header 与 3 个签名原生模块摘要，解包并应用宿主补丁 73 条（applied 58 / disabled 2 / na 11 / not_needed 1 / skipped 1，零漂移）、ad-hoc 重签后真实桌面启动，进程 argv 指向 `Resources/app`。Windows x64 与 develop 渠道未验证。 |
+| 0.4.0-rc.2 | `compatible` | macOS arm64 stable 自 1.9.8 起支持，Windows x64 stable 自 1.9.9 起支持（本仓库实测）。macOS：sha512 与 feed 一致、官方签名与公证通过；登记 ASAR header 与 3 个签名原生模块摘要，解包并应用 73 条（applied 58 / disabled 2 / na 11 / not_needed 1 / skipped 1，零漂移）、ad-hoc 重签后真实桌面启动，argv 指向 `Resources/app`。Windows：官方 stable 安装器 sha512 与 feed 一致（313,306,880 B）、Authenticode Valid，登记 win-x64 header `4a5cb8f0…` 与 3 个签名原生模块摘要，真实 Windows 11 上完成插件安装、密封宿主换包与解包加载。develop 渠道未验证。 |
 | 0.4.0-rc.1 | `compatible` | [#633](https://github.com/kingcharleslzy-ai/dsh-purge/issues/633) 的适配未包含在 1.9.1。官方 stable 和 develop 的 macOS arm64、Windows x64 文件副本均验证签名、篡改拒绝、重复应用及 67 个文件原样还原。Web 已验收设置重载和预设隔离。Windows x64 在 [#634](https://github.com/kingcharleslzy-ai/dsh-purge/pull/634) 用隔离宿主验证空闲及会话内启停。社区用户使用 1.9.4 在 [macOS arm64](https://github.com/kingcharleslzy-ai/dsh-purge/issues/633#issuecomment-8142210051) 和 [Windows x64 stable](https://github.com/kingcharleslzy-ai/dsh-purge/pull/661) 的真实桌面配置上完成应用、完全退出及重开，均从解包目录加载并显示 61/61。Windows 用户从已安装的 1.9.4 调用应用流程，旧面板进程仍为 1.7.33，重开后核实加载。未做真实模型对照或探针测试。 |
 | 0.4.0-alpha.1 | `compatible` | 1.8.24 起支持。官方 develop 渠道 macOS arm64 和 Windows x64 隔离副本验证签名原生文件、替换拒绝、52 项应用、重复应用无改写及 65 个文件还原。Web 验证设置重载及预设隔离。[验收范围 #596](https://github.com/kingcharleslzy-ai/dsh-purge/pull/596) |
 | 0.3.0-rc.5 | `compatible` | 1.8.23 起支持。官方 stable macOS arm64 和 Windows x64 在隔离副本中核对 3 个签名原生文件、替换拒绝、52 项应用、重复应用无改写及 65 个文件还原。另验收 Web 设置双向保存与重载。[验收范围 #589](https://github.com/kingcharleslzy-ai/dsh-purge/pull/589) |
